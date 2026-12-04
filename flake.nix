@@ -207,42 +207,111 @@
         };
       });
 
-      checks = forAllSystems (pkgs: {
-        default = mkCheck pkgs;
+      checks = forAllSystems (
+        pkgs:
+        {
+          default = mkCheck pkgs;
 
-        manual-summary =
-          let
-            source = pkgs.lib.cleanSource ./.;
-          in
-          pkgs.runCommand "check-manual-summary"
-            {
-              nativeBuildInputs = [ pkgs.python3 ];
-            }
-            ''
-                          python3 - ${source} <<'PY'
-              import os
-              import re
-              import sys
+          compiler-builder-ci =
+            let
+              source = pkgs.lib.cleanSource ./.;
+            in
+            pkgs.runCommand "check-compiler-builder-ci"
+              {
+                nativeBuildInputs = [
+                  pkgs.bash
+                  pkgs.coreutils
+                  pkgs.gnugrep
+                  pkgs.gnused
+                  pkgs.lychee
+                  pkgs.python3
+                ];
+              }
+              ''
+                python3 ${./tests/compiler-builder/ci_checks.py} \
+                  ${source}/.github/workflows/docs.yml ${source} ${pkgs.lychee}/bin/lychee
+                touch $out
+              '';
 
-              root = sys.argv[1]
-              summary = os.path.join(root, "src/SUMMARY.md")
-              if not os.path.exists(summary):
-                  raise SystemExit("missing src/SUMMARY.md")
-              text = open(summary, encoding="utf-8").read()
-              missing = [
-                  link
-                  for link in re.findall(r"\]\(([^)]+\.md)\)", text)
-                  if not os.path.exists(os.path.join(root, "src", link))
-              ]
-              if missing:
-                  print("\n".join(missing))
-                  raise SystemExit(1)
-              PY
-                          touch $out
+          compiler-builder-flake =
+            let
+              manual = mkManual pkgs;
+              source = pkgs.lib.cleanSource ./.;
+            in
+            pkgs.runCommand "check-compiler-builder-flake"
+              {
+                nativeBuildInputs = [
+                  pkgs.bash
+                  pkgs.coreutils
+                  pkgs.gnugrep
+                  pkgs.gnused
+                  pkgs.python3
+                ];
+              }
+              ''
+                bash ${./tests/compiler-builder/flake.sh} ${manual} ${source}
+                touch $out
+              '';
+
+          hydra-jobs =
+            assert builtins.attrNames self.hydraJobs == [ "x86_64-linux" ];
+            assert self.hydraJobs.x86_64-linux ? full;
+            pkgs.runCommand "check-hydra-jobs" { } ''
+              touch $out
             '';
-      });
 
-      hydraJobs = self.checks;
+          manual-summary =
+            let
+              source = pkgs.lib.cleanSource ./.;
+            in
+            pkgs.runCommand "check-manual-summary"
+              {
+                nativeBuildInputs = [ pkgs.python3 ];
+              }
+              ''
+                            python3 - ${source} <<'PY'
+                import os
+                import re
+                import sys
+
+                root = sys.argv[1]
+                summary = os.path.join(root, "src/SUMMARY.md")
+                if not os.path.exists(summary):
+                    raise SystemExit("missing src/SUMMARY.md")
+                text = open(summary, encoding="utf-8").read()
+                missing = [
+                    link
+                    for link in re.findall(r"\]\(([^)]+\.md)\)", text)
+                    if not os.path.exists(os.path.join(root, "src", link))
+                ]
+                if missing:
+                    print("\n".join(missing))
+                    raise SystemExit(1)
+                PY
+                            touch $out
+              '';
+        }
+        // import ./tests/light-nix/checks.nix {
+          inherit pkgs;
+          lib = pkgs.lib;
+          inherit
+            self
+            mkManual
+            mkBook
+            binaryInfo
+            ;
+        }
+        // import ./tests/heavy-nix.nix {
+          inherit pkgs binaryInfo;
+        }
+      );
+
+      hydraJobs = {
+        x86_64-linux = {
+          full = self.packages.x86_64-linux.default;
+          checks = self.checks.x86_64-linux;
+        };
+      };
 
       lib.mkBinary = mkBinary;
     };
