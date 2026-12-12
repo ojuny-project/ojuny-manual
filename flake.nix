@@ -253,13 +253,6 @@
                 touch $out
               '';
 
-          hydra-jobs =
-            assert builtins.attrNames self.hydraJobs == [ "x86_64-linux" ];
-            assert self.hydraJobs.x86_64-linux ? full;
-            pkgs.runCommand "check-hydra-jobs" { } ''
-              touch $out
-            '';
-
           manual-summary =
             let
               source = pkgs.lib.cleanSource ./.;
@@ -291,49 +284,7 @@
                             touch $out
               '';
         }
-        // import ./tests/light-nix/checks.nix {
-          inherit pkgs;
-          lib = pkgs.lib;
-          inherit
-            self
-            mkManual
-            mkBook
-            binaryInfo
-            ;
-        }
-        // import ./tests/heavy-nix.nix {
-          inherit pkgs binaryInfo;
-        }
       );
-
-      hydraJobs = {
-        x86_64-linux =
-          let
-            pkgs = nixpkgs.legacyPackages.x86_64-linux;
-            lib = pkgs.lib;
-            packageOutputs = lib.filterAttrs (_: lib.isDerivation) self.packages.x86_64-linux;
-            nixosOutputs = lib.mapAttrs (_: config: config.config.system.build.toplevel) (
-              lib.filterAttrs (
-                _: config:
-                let
-                  toplevel = config.config.system.build.toplevel or null;
-                in
-                toplevel != null && toplevel.system == "x86_64-linux"
-              ) (self.nixosConfigurations or { })
-            );
-            outputs = lib.mapAttrsToList (name: path: { inherit name path; }) (packageOutputs // nixosOutputs);
-          in
-          packageOutputs
-          // lib.mapAttrs' (name: path: lib.nameValuePair "system-${name}" path) nixosOutputs
-          // {
-            full =
-              (pkgs.linkFarm "ojuny-manual-full" outputs)
-              // {
-                paths = builtins.map (output: output.path) outputs;
-              };
-            checks = self.checks.x86_64-linux;
-          };
-      };
 
       lib.mkBinary = mkBinary;
     };

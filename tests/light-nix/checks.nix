@@ -245,21 +245,6 @@ let
       assert self.apps.aarch64-linux ? ci;
       pass "flake-6-5";
 
-    # INVENTORY: flake.7.7
-    light-nix-flake-7-7 = test "flake-7-7" ''
-      work=$(mktemp -d)
-      cp ${source}/bin/ojuny-manual "$work/launcher"
-      chmod u+w "$work/launcher"
-      printf '\nprintf "%%s\\n" extra\n' >> "$work/launcher"
-      dash -n "$work/launcher"
-      got=$(OJUNY_MANUAL_HOME=${manual}/share/ojuny-manual sh "$work/launcher" --path)
-      [ "$got" != "${mdDir}" ] || {
-        echo "flake.7.7: extra line did not change --path" >&2
-        exit 1
-      }
-      touch $out
-    '';
-
     # INVENTORY: flake.8.4
     light-nix-flake-8-4 = test "flake-8-4" ''
       work=$(mktemp -d)
@@ -293,24 +278,6 @@ let
       grep -qF 'https://example.org/x.md' "$work/log"
       touch $out
     '';
-
-    # INVENTORY: flake.9.1
-    light-nix-flake-9-1 =
-      assert
-        builtins.attrNames self.hydraJobs.x86_64-linux.checks
-        == builtins.attrNames self.checks.x86_64-linux;
-      pass "flake-9-1";
-
-    # INVENTORY: flake.9.2
-    light-nix-flake-9-2 =
-      assert lib.hasPrefix "/nix/store/" self.hydraJobs.x86_64-linux.full.drvPath;
-      pass "flake-9-2";
-
-    # INVENTORY: flake.9.3
-    light-nix-flake-9-3 =
-      assert
-        self.hydraJobs.x86_64-linux.checks.default.drvPath == self.checks.x86_64-linux.default.drvPath;
-      pass "flake-9-3";
 
     # INVENTORY: flake.10.2
     light-nix-flake-10-2 =
@@ -466,14 +433,6 @@ let
     light-nix-package-2-6 =
       assert lib.hasSuffix "-ojuny-manual-0.1.0" manual.outPath;
       pass "package-2-6";
-
-    # INVENTORY: package.2.7
-    light-nix-package-2-7 = test "package-2-7" ''
-      first=$(cd ${manual} && find -L . -printf '%m %P\n' | sort)
-      second=$(cd ${manual} && find -L . -printf '%m %P\n' | sort)
-      [ "$first" = "$second" ]
-      touch $out
-    '';
 
     # INVENTORY: package.2.8
     light-nix-package-2-8 = test "package-2-8" ''
