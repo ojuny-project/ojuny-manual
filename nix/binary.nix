@@ -44,10 +44,18 @@ stdenv.mkDerivation {
       sh "$src" --extract >/dev/null
     )
 
-    app_path="$(
-      sed -n 's|.* \(/nix/store/[^ ]*\)/bin/[^ ]*.*|\1|p' \
-        "$out/libexec/${name}/dat/nix/store/"*-startup | head -n1
-    )"
+    app_path=""
+    for startup in "$out/libexec/${name}/dat/nix/store/"*-startup; do
+      [ -e "$startup" ] || continue
+      IFS= read -r line < "$startup" || true
+      case "$line" in
+        *" /nix/store/"*)
+          candidate="''${line#* /nix/store/}"
+          app_path="/nix/store/''${candidate%%/bin/*}"
+          break
+          ;;
+      esac
+    done
     [ -n "$app_path" ] || {
       echo "binary: could not find the bundled application path" >&2
       exit 1

@@ -687,7 +687,7 @@ let
 
     # INVENTORY: release.4.2
     light-nix-release-4-2 = test "release-4-2" ''
-      [ "$(uname -m)" = "x86_64" ]
+      [ "$(uname -m)" = "${pkgs.stdenv.hostPlatform.parsed.cpu.name}" ]
       grep -qF 'ojuny-manual-$(uname -m)' ${source}/.github/workflows/release.yml
       touch $out
     '';
