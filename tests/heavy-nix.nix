@@ -9,6 +9,7 @@ let
     inherit (latest) url hash;
     name = latest.file;
   };
+  busybox = pkgs.pkgsStatic.busybox;
 in
 {
   # INVENTORY: release.4.5
@@ -24,11 +25,14 @@ in
     testScript = ''
       start_all()
       machine.wait_for_unit("multi-user.target")
-      machine.succeed("mkdir -p /tmp/no-store /tmp/manual-run")
+      machine.succeed("mkdir -p /tmp/no-store /tmp/manual-run /tmp/busybox-bin /tmp/rootbin")
       machine.succeed("cp ${bundle} /tmp/manual-run/ojuny-manual-x86_64")
-      machine.succeed("chmod +x /tmp/manual-run/ojuny-manual-x86_64")
+      machine.succeed("cp ${busybox}/bin/busybox /tmp/busybox")
+      machine.succeed("chmod +x /tmp/manual-run/ojuny-manual-x86_64 /tmp/busybox")
+      machine.succeed("/tmp/busybox --install -s /tmp/busybox-bin")
+      machine.succeed("ln -s /tmp/busybox /tmp/rootbin/sh")
       output = machine.succeed(
-          "unshare -m sh -c 'mount --bind /tmp/no-store /nix; test ! -e /nix/store; /tmp/manual-run/ojuny-manual-x86_64 --path'"
+          "unshare -m sh -c 'mount --bind /tmp/rootbin /bin; mount --bind /tmp/no-store /nix; test ! -e /nix/store; export PATH=/tmp/busybox-bin; /tmp/manual-run/ojuny-manual-x86_64 --path'"
       ).strip()
       assert output.endswith("/md"), output
     '';
