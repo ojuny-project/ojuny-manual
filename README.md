@@ -1,41 +1,102 @@
 # ojuny-manual
 
-The long-form Ojuny manual. It is the place for installation, the desktop tour,
-settings, updates, the command line, troubleshooting, and one walkthrough per
-component. The tree holds 15 chapters plus the index and navigation.
+The modular Ojuny manual. It is the long-form guide to installing Ojuny, the
+desktop, settings, updates, the command line, patches, templates, products,
+hardware and every included tool.
 
-One Markdown source tree feeds three outputs: GitHub renders the pages, mdBook
-builds a static site, and the same build ships as an offline Nix package with
-the Markdown tree, a launcher, a desktop entry, an icon, and an `fzf` + `bat`
-TTY reader.
+One Markdown module tree feeds three outputs: GitHub renders the pages, the
+flake builds an mdBook manual per module set, and each set ships as an offline
+Nix package with the Markdown tree, a launcher, a desktop entry, an icon, and
+an `fzf` + `bat` TTY reader.
 
-**Build and package status: verified on x86_64-linux, 2026-11-28.** `nix build`,
+**Build and package status: verified on x86_64-linux, 2026-12-28.** `nix build`,
 `nix flake check`, `--list`, and `--path` pass. The TTY reader is covered by the
 package check with stub `fzf` and `bat` binaries; it has not been exercised in a
 live terminal session.
 
-## Read online
+## Modules and sets
 
-- GitHub: <https://github.com/ojuny-project/ojuny-manual/tree/main/src>
-- Project site: <https://ojuny-project.github.io/ojuny-manual/> (not published
-  yet)
+Every page lives under `modules/<id>/pages/` and has a manifest at
+`modules/<id>/module.nix`. A set starts from the `core` module and adds any
+other module ids. The flake composes the selected pages, writes `SUMMARY.md`
+and `book.toml`, and builds the book and offline package from that set.
 
-## Install
+Pre-configured sets live in `nix/sets.nix`:
+
+- `minimal`
+- `mainline`
+- `pro`
+- `console`
+- `homeserver`
+- `modular-server`
+- `obunny`
+- `ci-server`
+- `fleet`
+- `cluster`
+- `pentest-server`
+- `full`
+
+Each variant set contains the shared modules it uses plus its template,
+desktop, hardware and tool modules.
+
+### Build and run a set
+
+Every pre-configured set is a top-level package named after the set, so it can
+be built or run directly:
 
 ```
-nix profile install github:ojuny-project/ojuny-manual
+nix run .#mainline
+nix run .#full
+nix build .#mainline
+nix build .#mainline-book
+nix build .#full-book
 ```
 
-This puts `ojuny-manual` on `PATH`. To run it without installing:
+`packages.default` and `packages.book` are the `full` set, kept for templates
+that consume the complete manual. `packages.<set>` is the runnable manual
+package for every pre-configured set and `packages.<set>-book` is its mdBook
+package.
+
+### Compose a custom set
+
+`lib.mkBook` and `lib.mkManual` take a module list, about which `core` is
+always included:
+
+```nix
+{
+  inputs.ojuny-manual.url = "github:ojuny-project/ojuny-manual";
+  inputs.nixpkgs.follows = "nixpkgs";
+
+  outputs = { nixpkgs, ojuny-manual, ... }: {
+    packages.x86_64-linux.manual-custom =
+      ojuny-manual.lib.mkManual {
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        modules = [ "install" "users" "cli" "settings-menu" "nix-cleaner" ];
+        title = "Ojuny Manual: Custom";
+      };
+  };
+}
+```
+
+`ojuny-manual.lib.modules` lists every module manifest and
+`ojuny-manual.lib.sets` lists the pre-configured sets.
+
+## Install through the template
+
+The manual is consumed by the Ojuny templates as a flake input and installed
+by the template as part of the system. Use the template's settings page or
+flake configuration to add or enable it; do not install it into a user
+profile. The template packages expose the manual as
+`inputs.ojuny-manual.packages.<system>.default` or a set-specific package.
+
+To try a set without installing it, use `nix run` or `nix shell`:
 
 ```
-nix run github:ojuny-project/ojuny-manual
+nix run .#full
+nix shell nixpkgs#fzf nixpkgs#bat nixpkgs#python3 nixpkgs#xdg-utils
 ```
 
-The package opens from a desktop entry and from a terminal. It needs no Ojuny
-desktop, no `ojuny` command, no portal, no D-Bus, and no network.
-
-## Read in a TTY
+## Read offline
 
 ```
 ojuny-manual
@@ -56,6 +117,19 @@ The TTY reader uses `fzf` to pick a chapter and `bat` for the preview. Enter
 opens the chapter through a `fzf` pager: type to filter, arrows or the mouse
 scroll, `/` searches, and `Esc` or `Enter` exits.
 
+## Rebuild
+
+After editing the manual flake, validate it with `nix flake check` and rebuild
+the system with:
+
+```
+sudo ojuny rebuild
+```
+
+The command wraps the flake rebuild for the configured host. Rebuild mode
+variants such as `boot`, `switch`, `test` and `rollback` are documented in the
+CLI module.
+
 ## Build
 
 ```
@@ -63,13 +137,19 @@ nix build
 ./result/bin/ojuny-manual --list
 ```
 
-For the book alone, with mdbook on `PATH`:
+To build a single set with mdbook on `PATH`, the flake writes the composed
+`SUMMARY.md` and `book.toml`; use `nix build .#<set>-book` for a reproducible
+result.
+
+## Checks
 
 ```
-mdbook build
+nix flake check
 ```
 
-The output lands in `book/`, which is ignored by Git.
+The checks validate every module manifest and page file, relative Markdown
+links, banned installation and rebuild commands, every pre-configured set's
+book and manual, the launcher, and the compiler-builder inventory.
 
 ## Releases
 
@@ -77,16 +157,14 @@ A `v*` tag, a manual workflow run, or a commit on `main` whose title starts with
 a version such as `v0.1.0` builds `ojuny-manual-x86_64` and
 `ojuny-manual-flake.tar.gz`.
 
-The release flake installs the prebuilt book and launcher without compiling:
+The release flake installs the prebuilt full manual without compiling:
 
 ```nix
 inputs.ojuny-manual.url =
   "tarball+https://github.com/ojuny-project/ojuny-manual/releases/download/vX.Y.Z/ojuny-manual-flake.tar.gz";
 ```
 
-Add `inputs.ojuny-manual.packages.${pkgs.system}.ojuny-manual` to
-`environment.systemPackages`.
-
+Add the package to the template's package list rather than a user profile.
 
 ## License
 

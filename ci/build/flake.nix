@@ -16,7 +16,20 @@
         let
           pkgs = import nixpkgs { inherit system; };
           lib = pkgs.lib;
-          packages = lib.filterAttrs (_: lib.isDerivation) (target.packages.${system} or { });
+          packages = target.packages.${system} or { };
+          packageEntries = lib.flatten (
+            lib.mapAttrsToList (
+              name: value:
+              if lib.isDerivation value then
+                [ { inherit name; path = value; } ]
+              else if lib.isAttrs value then
+                lib.mapAttrsToList (sub: package: { name = "${name}-${sub}"; path = package; }) (
+                  lib.filterAttrs (_: lib.isDerivation) value
+                )
+              else
+                [ ]
+            ) packages
+          );
           nixosOutputs = lib.mapAttrs (_: configuration: configuration.config.system.build.toplevel) (
             lib.filterAttrs (
               _: configuration:
@@ -27,7 +40,7 @@
             ) (target.nixosConfigurations or { })
           );
           entries =
-            lib.mapAttrsToList (name: package: { inherit name; path = package; }) packages
+            packageEntries
             ++ lib.mapAttrsToList (name: path: {
               name = "system-${name}";
               inherit path;

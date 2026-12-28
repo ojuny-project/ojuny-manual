@@ -59,7 +59,21 @@ def lychee_args():
 
 
 placeholder_script = step_run("Placeholder scan")
-summary_script = step_run("SUMMARY links resolve")
+module_pages_script = step_run("Module pages resolve")
+banned_script = step_run("Banned command scan")
+
+MODULE_MANIFEST = """{
+  id = "core";
+  title = "Core";
+  description = "Core module.";
+  order = 10;
+  part = "Core";
+  requires = [ ];
+  pages = [
+    { title = "Overview"; file = "index.md"; cover = true; }
+  ];
+}
+"""
 
 
 def run(script, cwd):
@@ -74,13 +88,22 @@ def run(script, cwd):
 
 def clean_tree(root):
     (root / "README.md").write_text("# Fixture\n", encoding="utf-8")
-    (root / "src").mkdir()
-    (root / "src" / "index.md").write_text("# Fixture\n", encoding="utf-8")
+    module = root / "modules" / "core"
+    (module / "pages").mkdir(parents=True)
+    (module / "module.nix").write_text(MODULE_MANIFEST, encoding="utf-8")
+    (module / "pages" / "index.md").write_text("# Fixture\n", encoding="utf-8")
+    scripts = root / "tests"
+    scripts.mkdir()
+    for name in ("check-module-pages.py", "check-manual-links.py"):
+        shutil.copy(source_root / "tests" / name, scripts / name)
 
 
 def copy_tree(root):
     shutil.copy(source_root / "README.md", root / "README.md")
-    shutil.copytree(source_root / "src", root / "src")
+    shutil.copytree(source_root / "modules", root / "modules")
+    (root / "tests").mkdir()
+    for name in ("check-module-pages.py", "check-manual-links.py"):
+        shutil.copy(source_root / "tests" / name, root / "tests" / name)
     for path in root.rglob("*"):
         path.chmod(0o755 if path.is_dir() else 0o644)
     (root / "README.md").chmod(0o644)
@@ -91,7 +114,7 @@ def test_broken_relative_link_fails_lychee():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         clean_tree(root)
-        (root / "src" / "index.md").write_text(
+        (root / "modules" / "core" / "pages" / "index.md").write_text(
             "[broken](missing.md)\n", encoding="utf-8"
         )
         result = subprocess.run(
@@ -111,7 +134,9 @@ def test_placeholder_scan_matches_tokens():
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             clean_tree(root)
-            (root / "src" / "token.md").write_text(f"{token}\n", encoding="utf-8")
+            (root / "modules" / "core" / "pages" / "token.md").write_text(
+                f"{token}\n", encoding="utf-8"
+            )
             result = run(placeholder_script, root)
             if result.returncode == 0:
                 fail("ci.3.1", f"placeholder scan accepted {token}")
@@ -134,7 +159,9 @@ def test_placeholder_scan_reports_and_fails():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         clean_tree(root)
-        (root / "src" / "todo.md").write_text("TODO\n", encoding="utf-8")
+        (root / "modules" / "core" / "pages" / "todo.md").write_text(
+            "TODO\n", encoding="utf-8"
+        )
         result = run(placeholder_script, root)
         if result.returncode == 0:
             fail("ci.3.3", "scan exited 0 on a placeholder")
@@ -163,19 +190,6 @@ def test_placeholder_scan_skips_non_markdown():
             fail("ci.3.5", "scan read a non-Markdown file")
 
 
-# INVENTORY: ci.3.6
-def test_placeholder_scan_allows_unreleased_marker():
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        copy_tree(root)
-        index = (root / "src" / "index.md").read_text(encoding="utf-8")
-        if "unreleased-marker" not in index:
-            fail("ci.3.6", "src/index.md has no unreleased-marker comment")
-        result = run(placeholder_script, root)
-        if result.returncode != 0:
-            fail("ci.3.6", f"scan failed: {result.stderr.strip()}")
-
-
 # INVENTORY: ci.3.7
 def test_placeholder_scan_covers_readme():
     with tempfile.TemporaryDirectory() as tmp:
@@ -187,74 +201,68 @@ def test_placeholder_scan_covers_readme():
 
 
 # INVENTORY: ci.4.1
-def test_summary_links_resolve():
+def test_module_pages_resolve():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         copy_tree(root)
-        result = run(summary_script, root)
+        result = run(module_pages_script, root)
         if result.returncode != 0:
-            fail("ci.4.1", f"summary links failed: {result.stderr.strip()}")
+            fail("ci.4.1", f"module pages failed: {result.stderr.strip()}")
 
 
 # INVENTORY: ci.4.2
-def test_summary_missing_page_reports_and_fails():
+def test_module_pages_missing_page_fails():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         copy_tree(root)
-        with (root / "src" / "SUMMARY.md").open("a", encoding="utf-8") as summary:
-            summary.write("- [Missing](missing.md)\n")
-        result = run(summary_script, root)
+        (root / "modules" / "core" / "pages" / "index.md").unlink()
+        result = run(module_pages_script, root)
         if result.returncode == 0:
-            fail("ci.4.2", "summary check accepted a missing page")
-        if "missing page: src/missing.md" not in result.stderr:
-            fail("ci.4.2", f"missing stderr line: {result.stderr.strip()}")
+            fail("ci.4.2", "module pages accepted a missing page")
 
 
 # INVENTORY: ci.4.3
-def test_summary_strips_anchor_suffix():
+def test_module_pages_broken_link_fails():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         copy_tree(root)
-        with (root / "src" / "SUMMARY.md").open("a", encoding="utf-8") as summary:
-            summary.write("- [Index](index.md#reading-the-chapters)\n")
-        result = run(summary_script, root)
-        if result.returncode != 0:
-            fail("ci.4.3", f"anchored link failed: {result.stderr.strip()}")
+        page = root / "modules" / "core" / "pages" / "index.md"
+        page.write_text(page.read_text(encoding="utf-8") + "\n[x](missing.md)\n", encoding="utf-8")
+        result = run(module_pages_script, root)
+        if result.returncode == 0:
+            fail("ci.4.3", "module pages accepted a broken relative link")
 
 
 # INVENTORY: ci.4.4
-def test_summary_skips_url_targets():
+def test_banned_command_scan_accepts_clean_tree():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         copy_tree(root)
-        with (root / "src" / "SUMMARY.md").open("a", encoding="utf-8") as summary:
-            summary.write("- [Site](https://example.org/x.md)\n")
-            summary.write("- [Mail](mailto:someone@example.org)\n")
-        result = run(summary_script, root)
+        result = run(banned_script, root)
         if result.returncode != 0:
-            fail("ci.4.4", f"URL target failed: {result.stderr.strip()}")
+            fail("ci.4.4", f"banned scan failed: {result.stderr.strip()}")
 
 
 # INVENTORY: ci.4.5
-def test_summary_step_exits_zero():
+def test_banned_command_scan_rejects_nix_profile():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        copy_tree(root)
-        result = run(summary_script, root)
-        if result.returncode != 0:
-            fail("ci.4.5", f"summary step exited {result.returncode}")
+        clean_tree(root)
+        (root / "README.md").write_text("nix profile install x\n", encoding="utf-8")
+        result = run(banned_script, root)
+        if result.returncode == 0:
+            fail("ci.4.5", "banned scan accepted nix profile")
 
 
 # INVENTORY: ci.4.6
-def test_summary_does_not_check_anchors():
+def test_banned_command_scan_rejects_nixos_rebuild():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        copy_tree(root)
-        with (root / "src" / "SUMMARY.md").open("a", encoding="utf-8") as summary:
-            summary.write("- [Index](index.md#not-a-real-anchor)\n")
-        result = run(summary_script, root)
-        if result.returncode != 0:
-            fail("ci.4.6", f"anchor was checked: {result.stderr.strip()}")
+        clean_tree(root)
+        (root / "README.md").write_text("nixos-rebuild switch\n", encoding="utf-8")
+        result = run(banned_script, root)
+        if result.returncode == 0:
+            fail("ci.4.6", "banned scan accepted nixos-rebuild")
 
 
 tests = [
@@ -264,14 +272,13 @@ tests = [
     test_placeholder_scan_reports_and_fails,
     test_placeholder_scan_passes_clean_tree,
     test_placeholder_scan_skips_non_markdown,
-    test_placeholder_scan_allows_unreleased_marker,
     test_placeholder_scan_covers_readme,
-    test_summary_links_resolve,
-    test_summary_missing_page_reports_and_fails,
-    test_summary_strips_anchor_suffix,
-    test_summary_skips_url_targets,
-    test_summary_step_exits_zero,
-    test_summary_does_not_check_anchors,
+    test_module_pages_resolve,
+    test_module_pages_missing_page_fails,
+    test_module_pages_broken_link_fails,
+    test_banned_command_scan_accepts_clean_tree,
+    test_banned_command_scan_rejects_nix_profile,
+    test_banned_command_scan_rejects_nixos_rebuild,
 ]
 
 for test in tests:

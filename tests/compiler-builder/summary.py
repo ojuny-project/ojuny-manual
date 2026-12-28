@@ -1,19 +1,17 @@
-"""Resolve every Markdown link in src/SUMMARY.md, mirroring checks.manual-summary."""
+#!/usr/bin/env python3
+"""Check module page files and relative Markdown links in a manual tree."""
 
 import pathlib
-import re
+import subprocess
 import sys
 
 root = pathlib.Path(sys.argv[1])
-summary = root / "src" / "SUMMARY.md"
-if not summary.exists():
-    raise SystemExit("missing src/SUMMARY.md")
-text = summary.read_text(encoding="utf-8")
-missing = [
-    link
-    for link in re.findall(r"\]\(([^)]+\.md)\)", text)
-    if not (root / "src" / link).exists()
-]
-if missing:
-    print("\n".join(missing))
-    raise SystemExit(1)
+scripts = pathlib.Path(__file__).resolve().parent
+
+for script, target in (
+    ("check-module-pages.py", root),
+    ("check-manual-links.py", root / "modules"),
+):
+    result = subprocess.run([sys.executable, str(scripts.parent / script), str(target)])
+    if result.returncode != 0:
+        raise SystemExit(result.returncode)

@@ -176,7 +176,7 @@ let
             }
             ;;
         esac
-      done < <(grep -oE '\]\([^)]+\.md\)' ${source}/src/SUMMARY.md | tr -d ']()')
+      done < <(grep -oE '\]\([^)]+\.md\)' ${book}/share/ojuny-manual/md/SUMMARY.md | tr -d ']()')
       touch $out
     '';
 
@@ -207,7 +207,7 @@ let
 
     # INVENTORY: flake.5.3
     light-nix-flake-5-3 = test "flake-5-3" ''
-      ${self.apps.${system}.default.program} --list | grep -qxF 'Reading offline'
+      ${self.apps.${system}.default.program} --list | grep -xF 'Reading offline' >/dev/null
       touch $out
     '';
 
@@ -248,9 +248,8 @@ let
     # INVENTORY: flake.8.4
     light-nix-flake-8-4 = test "flake-8-4" ''
       work=$(mktemp -d)
-      cp -r ${source}/src "$work/src"
+      cp -r ${source}/modules "$work/modules"
       chmod -R u+w "$work"
-      printf -- '- [Note](notes.txt)\n' >> "$work/src/SUMMARY.md"
       python3 ${source}/tests/compiler-builder/summary.py "$work"
       touch $out
     '';
@@ -258,24 +257,27 @@ let
     # INVENTORY: flake.8.6
     light-nix-flake-8-6 = test "flake-8-6" ''
       work=$(mktemp -d)
-      cp -r ${source}/src "$work/src"
+      cp -r ${source}/modules "$work/modules"
       chmod -R u+w "$work"
-      : > "$work/src/SUMMARY.md"
-      python3 ${source}/tests/compiler-builder/summary.py "$work"
+      printf '\n[Missing](missing.md)\n' >> "$work/modules/core/pages/index.md"
+      if python3 ${source}/tests/compiler-builder/summary.py "$work" >"$work/log" 2>&1; then
+        echo "flake.8.6: broken link was accepted" >&2
+        exit 1
+      fi
       touch $out
     '';
 
     # INVENTORY: flake.8.7
     light-nix-flake-8-7 = test "flake-8-7" ''
       work=$(mktemp -d)
-      cp -r ${source}/src "$work/src"
+      cp -r ${source}/modules "$work/modules"
       chmod -R u+w "$work"
-      printf -- '- [Site](https://example.org/x.md)\n' >> "$work/src/SUMMARY.md"
+      rm "$work/modules/core/pages/configuration.md"
       if python3 ${source}/tests/compiler-builder/summary.py "$work" >"$work/log" 2>&1; then
-        echo "flake.8.7: URL target was accepted" >&2
+        echo "flake.8.7: missing page was accepted" >&2
         exit 1
       fi
-      grep -qF 'https://example.org/x.md' "$work/log"
+      grep -qF 'configuration.md' "$work/log"
       touch $out
     '';
 
@@ -362,7 +364,9 @@ let
     # INVENTORY: package.1.4
     light-nix-package-1-4 = test "package-1-4" ''
       grep -qF 'create-missing = false' ${source}/book.toml
-      grep -qF 'missing.md' ${source}/src/SUMMARY.md && exit 1 || true
+      if grep -rqF 'missing.md' ${source}/modules; then
+        exit 1
+      fi
       touch $out
     '';
 
@@ -425,7 +429,7 @@ let
 
     # INVENTORY: package.2.5
     light-nix-package-2-5 = test "package-2-5" ''
-      cmp ${manual}/share/ojuny-manual/SUMMARY.md ${source}/src/SUMMARY.md
+      cmp ${manual}/share/ojuny-manual/SUMMARY.md ${book}/share/ojuny-manual/md/SUMMARY.md
       touch $out
     '';
 
@@ -470,7 +474,7 @@ let
 
     # INVENTORY: package.3.4
     light-nix-package-3-4 = test "package-3-4" ''
-      PATH= ${manual}/bin/ojuny-manual --list | grep -qxF 'Reading offline'
+      PATH= ${manual}/bin/ojuny-manual --list | grep -xF 'Reading offline' >/dev/null
       touch $out
     '';
 
@@ -513,7 +517,7 @@ let
     light-nix-package-4-4 = test "package-4-4" ''
       ${manual}/bin/ojuny-manual --path >/dev/null
       ${manual}/bin/ojuny-manual --list >/dev/null
-      ${manual}/bin/ojuny-manual -h | grep -q '^usage: ojuny-manual'
+      ${manual}/bin/ojuny-manual -h | grep '^usage: ojuny-manual' >/dev/null
       ${manual}/bin/ojuny-manual --gui >/dev/null
       timeout 3 ${manual}/bin/ojuny-manual --serve > serve.out 2>&1 || code=$?
       [ "''${code:-0}" = 124 ]
@@ -707,8 +711,8 @@ let
 
     # INVENTORY: docs.11.1
     light-nix-docs-11-1 = test "docs-11-1" ''
-      grep -qF 'ojuny 0.1.0' ${source}/src/usage/cli.md
-      grep -qF 'ojuny-patches 0.1.0' ${source}/src/usage/cli.md
+      grep -rqF 'ojuny 0.1.0' ${source}/modules/cli/pages
+      grep -rqF 'ojuny-patches 0.1.0' ${source}/modules/cli/pages
       touch $out
     '';
   };

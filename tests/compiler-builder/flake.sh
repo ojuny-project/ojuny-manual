@@ -20,7 +20,7 @@ test_path_prints_markdown_dir() {
 
 # INVENTORY: flake.7.4
 test_list_contains_reading_offline() {
-  "$manual/bin/ojuny-manual" --list | grep -qxF 'Reading offline' ||
+  "$manual/bin/ojuny-manual" --list | grep -xF 'Reading offline' >/dev/null ||
     fail flake.7.4 "'Reading offline' missing from --list"
 }
 

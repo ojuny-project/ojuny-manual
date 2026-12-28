@@ -16,7 +16,7 @@ jobs:
       - name: Link check (offline)
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --offline --no-progress README.md src
+          args: --offline --no-progress README.md modules
 
       - name: Placeholder scan
         run: |
@@ -28,13 +28,15 @@ jobs:
             exit 1
           fi
 
-      - name: SUMMARY links resolve
+      - name: Module pages resolve
         run: |
-          missing=0
-          while IFS= read -r target; do
-            if [ ! -f "src/$target" ]; then
-              echo "missing page: src/$target" >&2
-              missing=1
-            fi
-          done < <(grep -oE '\]\([^)]+\)' src/SUMMARY.md | sed -E 's/^\]\(//; s/\)$//' | sed -E 's/#.*$//' | grep -vE '^(https?:|mailto:)')
-          exit "$missing"
+          set -eu
+          python3 tests/check-module-pages.py .
+          python3 tests/check-manual-links.py modules
+
+      - name: Banned command scan
+        run: |
+          if grep -rInE 'nix profile|nixos-rebuild' README.md modules; then
+            echo "Banned installation or rebuild command remains." >&2
+            exit 1
+          fi

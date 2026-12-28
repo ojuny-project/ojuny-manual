@@ -54,75 +54,46 @@
           '';
         };
 
-      mkBook =
-        pkgs:
-        pkgs.stdenvNoCC.mkDerivation {
-          pname = "ojuny-manual-book";
-          version = "0.1.0";
-          src = pkgs.lib.cleanSource ./.;
-          nativeBuildInputs = [ pkgs.mdbook ];
-          buildPhase = ''
-            mdbook build
-          '';
-          installPhase = ''
-            mkdir -p $out/share/ojuny-manual
-            cp -r book $out/share/ojuny-manual/book
-          '';
+      moduleSet = import ./nix/module-set.nix { lib = nixpkgs.lib; };
+      manualLib = import ./nix/manual.nix {
+        inherit (nixpkgs) lib;
+        inherit moduleSet;
+      };
+      setIds = builtins.attrNames moduleSet.sets;
+
+      mkBookFor =
+        pkgs: setId:
+        let
+          set = moduleSet.sets.${setId};
+          name = if setId == "full" then "ojuny-manual-book" else "ojuny-manual-${setId}-book";
+        in
+        manualLib.mkBook {
+          inherit pkgs;
+          inherit (set) modules title;
+          inherit name;
         };
 
-      mkManual =
-        pkgs:
+      mkManualFor =
+        pkgs: setId:
         let
-          inherit (pkgs) lib;
-          book = mkBook pkgs;
+          set = moduleSet.sets.${setId};
+          name = if setId == "full" then "ojuny-manual" else "ojuny-manual-${setId}";
         in
-        pkgs.runCommand "ojuny-manual-0.1.0"
-          {
-            pname = "ojuny-manual";
-            version = "0.1.0";
-            nativeBuildInputs = [ pkgs.makeWrapper ];
-            meta = {
-              description = "Ojuny manual with an offline launcher and desktop entry";
-              license = lib.licenses.gpl3Plus;
-              mainProgram = "ojuny-manual";
-              platforms = lib.platforms.linux;
-            };
-          }
-          ''
-            mkdir -p $out/bin $out/share/ojuny-manual $out/share/applications
-            mkdir -p $out/share/icons/hicolor/scalable/apps
-
-            cp -r ${book}/share/ojuny-manual/book $out/share/ojuny-manual/book
-            cp -r ${./src} $out/share/ojuny-manual/md
-            install -Dm644 ${./src/SUMMARY.md} $out/share/ojuny-manual/SUMMARY.md
-
-            install -Dm755 ${./bin/ojuny-manual} $out/bin/ojuny-manual
-            install -Dm644 ${./share/applications/ojuny-manual.desktop} $out/share/applications/ojuny-manual.desktop
-            install -Dm644 ${./share/icons/hicolor/scalable/apps/ojuny-manual.svg} $out/share/icons/hicolor/scalable/apps/ojuny-manual.svg
-
-            wrapProgram $out/bin/ojuny-manual \
-              --set OJUNY_MANUAL_HOME $out/share/ojuny-manual \
-              --prefix PATH : ${
-                lib.makeBinPath [
-                  pkgs.bat
-                  pkgs.fzf
-                  pkgs.python3
-                  pkgs.xdg-utils
-                ]
-              }
-
-            patchShebangs $out/bin
-          '';
+        manualLib.mkManual {
+          inherit pkgs;
+          inherit (set) modules title;
+          inherit name;
+        };
 
       mkCheck =
         pkgs:
         let
-          manual = mkManual pkgs;
+          manual = mkManualFor pkgs "full";
         in
         pkgs.runCommand "ojuny-manual-check" { } ''
           test -f ${manual}/share/ojuny-manual/book/index.html
           test -f ${manual}/share/ojuny-manual/md/SUMMARY.md
-          test -f ${manual}/share/ojuny-manual/md/offline.md
+          test -f ${manual}/share/ojuny-manual/md/ojuny-manual/offline.md
 
           ${pkgs.dash}/bin/dash -n ${./bin/ojuny-manual}
 
@@ -142,7 +113,7 @@
           #!/bin/sh
           cat >/dev/null
           printf '%s\n' "$@" >> fzf-args
-          printf 'offline.md\tReading offline\n'
+          printf 'ojuny-manual/offline.md\tReading offline\n'
           EOF
           chmod +x fakebin/fzf
           cat > fakebin/bat <<'EOF'
@@ -160,24 +131,111 @@
           grep -qxF -- '--delimiter=\t' fzf-args
           grep -qF -- '--preview=bat --style=plain --color=always --paging=never' fzf-args
           grep -qF -- '--no-input' fzf-args
-          test "$(cat bat-arg)" = "${manual}/share/ojuny-manual/md/offline.md"
-
-          grep -qF 'These are desktop session binds.' ${./src/usage/desktop.md}
-          grep -qF 'The theme picker is a desktop session control.' ${./src/install/first-boot.md}
+          test "$(cat bat-arg)" = "${manual}/share/ojuny-manual/md/ojuny-manual/offline.md"
 
           touch $out
         '';
+
+      mkModuleCheck =
+        pkgs:
+        let
+          source = pkgs.lib.cleanSource ./.;
+        in
+        pkgs.runCommand "check-manual-modules"
+          {
+            nativeBuildInputs = [
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.gnugrep
+              pkgs.python3
+            ];
+          }
+          ''
+            python3 ${./tests/check-module-pages.py} ${source}
+            python3 ${./tests/check-manual-links.py} ${source}/modules
+            if grep -rInE 'nix profile|nixos-rebuild' ${source}/modules ${source}/README.md; then
+              echo "forbidden installation or rebuild command in manual source" >&2
+              exit 1
+            fi
+            touch $out
+          '';
+
+      mkSetCheck =
+        pkgs:
+        let
+          source = pkgs.lib.cleanSource ./.;
+          books = nixpkgs.lib.genAttrs setIds (setId: mkBookFor pkgs setId);
+          manuals = nixpkgs.lib.genAttrs setIds (setId: mkManualFor pkgs setId);
+          checkSet =
+            setId:
+            let
+              set = moduleSet.sets.${setId};
+            in
+            ''
+              test -f ${books.${setId}}/share/ojuny-manual/book/index.html
+              test -f ${manuals.${setId}}/share/ojuny-manual/md/SUMMARY.md
+              test "$(${manuals.${setId}}/bin/ojuny-manual --path)" = "${manuals.${setId}}/share/ojuny-manual/md"
+              ${manuals.${setId}}/bin/ojuny-manual --list | grep -xF ${pkgs.lib.escapeShellArg set.title} >/dev/null
+              ${manuals.${setId}}/bin/ojuny-manual -h | grep '^usage: ojuny-manual' >/dev/null
+              DISPLAY= ${manuals.${setId}}/bin/ojuny-manual --gui >/dev/null
+              python3 ${./tests/check-manual-links.py} ${manuals.${setId}}/share/ojuny-manual/md
+              mkdir -p fakebin-${setId}
+              cat > fakebin-${setId}/fzf <<'EOF'
+              #!/bin/sh
+              cat >/dev/null
+              printf 'core/index.md\tOjuny Manual\n'
+              EOF
+              chmod +x fakebin-${setId}/fzf
+              cat > fakebin-${setId}/bat <<'EOF'
+              #!/bin/sh
+              for arg in "$@"; do
+                case $arg in
+                  *.md) printf '%s\n' "$arg" > bat-arg-${setId} ;;
+                esac
+              done
+              EOF
+              chmod +x fakebin-${setId}/bat
+              OJUNY_MANUAL_HOME=${manuals.${setId}}/share/ojuny-manual PATH="$PWD/fakebin-${setId}:$PATH" \
+                ${pkgs.dash}/bin/dash ${source}/bin/ojuny-manual --tty
+              test "$(cat bat-arg-${setId})" = "${manuals.${setId}}/share/ojuny-manual/md/core/index.md"
+              serve_code=0
+              timeout 3 ${manuals.${setId}}/bin/ojuny-manual --serve > serve-${setId}.out 2>&1 || serve_code=$?
+              test "$serve_code" = 124
+              grep '^http://127.0.0.1:' serve-${setId}.out >/dev/null
+            '';
+        in
+        pkgs.runCommand "check-manual-sets"
+          {
+            nativeBuildInputs = [
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.gnugrep
+              pkgs.python3
+              pkgs.dash
+            ];
+          }
+          ''
+            ${nixpkgs.lib.concatStringsSep "\n" (map checkSet setIds)}
+            touch $out
+          '';
     in
     {
       packages = forAllSystems (
         pkgs:
         let
-          manual = mkManual pkgs;
+          manuals = nixpkgs.lib.genAttrs setIds (setId: mkManualFor pkgs setId);
+          books = nixpkgs.lib.genAttrs setIds (setId: mkBookFor pkgs setId);
         in
         {
-          default = manual;
-          book = mkBook pkgs;
+          default = manuals.full;
+          book = books.full;
         }
+        // nixpkgs.lib.mapAttrs' (
+          setId: manual: nixpkgs.lib.nameValuePair setId manual
+        ) manuals
+        // nixpkgs.lib.mapAttrs' (
+          setId: book: nixpkgs.lib.nameValuePair "${setId}-book" book
+        ) books
         // (
           if binaryInfo != null && binaryInfo.system == pkgs.stdenv.hostPlatform.system then
             {
@@ -191,7 +249,7 @@
       apps = forAllSystems (pkgs: {
         default = {
           type = "app";
-          program = "${(mkManual pkgs)}/bin/ojuny-manual";
+          program = "${(mkManualFor pkgs "full")}/bin/ojuny-manual";
         };
         ci = {
           type = "app";
@@ -211,6 +269,25 @@
         pkgs:
         {
           default = mkCheck pkgs;
+          manual-modules = mkModuleCheck pkgs;
+          manual-sets = mkSetCheck pkgs;
+
+          manual-summary =
+            let
+              source = pkgs.lib.cleanSource ./.;
+            in
+            pkgs.runCommand "check-manual-summary"
+              {
+                nativeBuildInputs = [
+                  pkgs.python3
+                  pkgs.gnugrep
+                ];
+              }
+              ''
+                python3 ${./tests/check-module-pages.py} ${source}
+                python3 ${./tests/check-manual-links.py} ${source}/modules
+                touch $out
+              '';
 
           compiler-builder-ci =
             let
@@ -235,7 +312,7 @@
 
           compiler-builder-flake =
             let
-              manual = mkManual pkgs;
+              manual = mkManualFor pkgs "full";
               source = pkgs.lib.cleanSource ./.;
             in
             pkgs.runCommand "check-compiler-builder-flake"
@@ -252,40 +329,15 @@
                 bash ${./tests/compiler-builder/flake.sh} ${manual} ${source}
                 touch $out
               '';
-
-          manual-summary =
-            let
-              source = pkgs.lib.cleanSource ./.;
-            in
-            pkgs.runCommand "check-manual-summary"
-              {
-                nativeBuildInputs = [ pkgs.python3 ];
-              }
-              ''
-                            python3 - ${source} <<'PY'
-                import os
-                import re
-                import sys
-
-                root = sys.argv[1]
-                summary = os.path.join(root, "src/SUMMARY.md")
-                if not os.path.exists(summary):
-                    raise SystemExit("missing src/SUMMARY.md")
-                text = open(summary, encoding="utf-8").read()
-                missing = [
-                    link
-                    for link in re.findall(r"\]\(([^)]+\.md)\)", text)
-                    if not os.path.exists(os.path.join(root, "src", link))
-                ]
-                if missing:
-                    print("\n".join(missing))
-                    raise SystemExit(1)
-                PY
-                            touch $out
-              '';
         }
       );
 
-      lib.mkBinary = mkBinary;
+      lib = {
+        modules = moduleSet.catalog;
+        sets = moduleSet.sets;
+        mkBook = args: manualLib.mkBook args;
+        mkManual = args: manualLib.mkManual args;
+        mkBinary = mkBinary;
+      };
     };
 }
