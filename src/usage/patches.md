@@ -128,6 +128,15 @@ modules/patches/<id>.nix
 <id>/metadata.md
 ```
 
+Patch modules use the default shape: a `flake.modules.nixos.patch-<name>`
+wrapper with the enable toggle, annotation, conditional backend imports and
+Home Manager shared-modules link, plus `flake.modules.nixos.<name>-backend` and
+optional `flake.modules.homeManager.<name>-backend` modules with
+`options = { ... };` and `config = { ... };` sections. Option assignments and
+`@option` annotations live in backend `config`, not in the wrapper. The
+`ojuny-patches` repository carries the reference at
+`templates/patch-template.nix`.
+
 Metadata is Markdown with `key: value` lines: `name`, `id`, `description`,
 `dependencies`, and `version`. `dependencies` is a comma-separated list of IDs.
 Dependencies are checked by file presence, not by version. A missing dependency
