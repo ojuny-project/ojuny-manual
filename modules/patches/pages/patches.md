@@ -132,12 +132,12 @@ The reference shape is `templates/patch-template.nix` in the registry. A patch m
 
 - An `@menu` header before the first flake binding, with `displayname`, `icon`, `order`, `description`, `category = "Patches"` and `systems = [ "all" ]`.
 - `flake.modules.nixos.patch-<name>`, the wrapper. It declares only the enable option `ojuny.patch.<namespace>.enable`, the enable `@option` annotation with group `Patches`, the default `false`, conditional backend imports and the Home Manager `home-manager.sharedModules` link gated on the enable switch and `ojuny.patches`.
-- `flake.modules.nixos.<name>-backend`, the NixOS backend. It has an `options = { ... };` section for custom options and a `config = { ... };` section for assignments, `@option` annotations and gated install logic.
+- `flake.modules.nixos.<name>-backend`, the NixOS backend. It has an `options = { ... };` section for custom options and a plain `config = { ... };` section for assignments, `@option` annotations and gated install logic. Annotated assignments must stay in the plain config set, not inside a `lib.mkIf` body.
 - Optional `flake.modules.homeManager.<name>-backend` with the same `options` and `config` sections for Home Manager configuration.
 
 `<namespace>` is the camelCase form of `<name>`: `my-patch` becomes `myPatch`. Option declarations and annotated assignments belong under `ojuny.patch.<namespace>.*` in the backend. Do not put non-enable option declarations, assignments or annotations in the wrapper.
 
-Annotated assignments follow the module shape rules on the `Menu and option annotations` page in the `settings-menu` module: keep them in the backend `config` set and do not work around the scanner.
+Annotated assignments follow the module shape rules on the `Menu and option annotations` page in the `settings-menu` module: keep them in the backend's plain `config = { ... }` set, outside `lib.mkIf`, `lib.mkMerge`, lists, `map`, `forEach` and `lib.optionalAttrs`, and do not work around the scanner.
 
 Backend configuration is gated on both the per-patch enable switch and the master `ojuny.patches` switch. A patch that adds a service, package or Home Manager module should keep that configuration behind the gate so a disabled patch changes nothing.
 

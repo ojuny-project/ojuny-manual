@@ -172,7 +172,7 @@ Collection widgets use their own shapes: `bar`, `dock`, `menu`, `plugins`, `user
 
 ## Binding rule and module shape
 
-`@option` attaches to the assignment directly below it in the same container. The repository rule is that annotated options stay in a plain attribute set or directly inside `lib.mkIf`; they must never be placed in `lib.mkMerge`, a list literal, `map`, `forEach`, or `lib.optionalAttrs`. The scanner in `nix-settings-gui` and the template limitations document are stricter about `lib.mkIf`: an annotation inside an `lib.mkIf` body is dropped because the scanner does not descend into the conditional body. The reliable pattern is to keep the annotated assignment in a plain `config = { ... }` set and leave only unannotated gated logic inside `lib.mkIf`.
+`@option` attaches to the assignment directly below it in the same container. Annotated options stay in a plain attribute set; they must never be placed in a `lib.mkIf` body, `lib.mkMerge`, a list literal, `map`, `forEach`, or `lib.optionalAttrs`. The scanner in `nix-settings-gui` does not descend into a `lib.mkIf` conditional body, so an annotation placed there is dropped. Keep the annotated assignment in a plain `config = { ... }` set and leave only unannotated gated logic inside `lib.mkIf` or behind a conditional backend import.
 
 This fails and the control does not appear:
 
@@ -213,7 +213,7 @@ The recommended optional-feature shape is a thin wrapper module plus a permanent
 - The backend declares its options at top level and keeps annotated assignments in its plain `config` set next to any gated install logic.
 - Conditional logic uses `lib.mkIf` around unannotated assignments or backend imports, never around annotated blocks.
 
-A checklist before submitting a module: every `@option` sits directly above its assignment in a plain set; no annotation is inside `lib.mkMerge`, a list, `map`, `forEach`, or `lib.optionalAttrs`; option declarations are at top level; and the page renders the label, group, order, and `visibleWhen` gate.
+A checklist before submitting a module: every `@option` sits directly above its assignment in a plain set; no annotation is inside a `lib.mkIf` body, `lib.mkMerge`, a list, `map`, `forEach`, or `lib.optionalAttrs`; option declarations are at top level; and the page renders the label, group, order, and `visibleWhen` gate.
 
 ## File templates (`@template`)
 
