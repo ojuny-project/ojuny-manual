@@ -24,7 +24,7 @@ Binds live under `desktop.ojuny.mango.binds.<mode>.<name>` and the parallel `mou
 
 `group` is the top-level category in the keybind cheatsheet (default `Other`) and `subcat` sorts within it. `modifier`, `keys` and `args` are lists or strings as accepted by the Mango schema. A bind in the `common` mode is always active, including while another mode is set.
 
-The cheatsheet JSON is generated at build time from the same bind groups by `lib/to-binds.nix` and installed in the Dux config tree as `cheatsheets/binds.json`. Editing a bind therefore means editing the module and rebuilding; there is no separate cheatsheet to keep in sync. `ojuny keybinds count` reports the full bind total and the cheatsheet is a grouped view of it. The template Keybinds page provides keybind editors, and template pages such as Screenshots and Accessibility add their binds to `desktop.ojuny.mango.binds.common`.
+The cheatsheet JSON is generated at build time from the same bind groups and installed in the Dux config tree as `cheatsheets/binds.json`; link placement is described under [Configuration](configuration.md). Editing a bind therefore means editing the module and rebuilding; there is no separate cheatsheet to keep in sync. `ojuny keybinds count` reports the full bind total and the cheatsheet is a grouped view of it. The template Keybinds page provides keybind editors, and template pages such as Screenshots and Accessibility add their binds to `desktop.ojuny.mango.binds.common`.
 
 ## Keybinds worth knowing
 
@@ -79,7 +79,7 @@ In the default mode:
 - `SUPER+Shift+1` through `SUPER+Shift+0` move the focused window to that workspace.
 - `SUPER+Left/Right` and `SUPER+Up/Down` move to the previous or next workspace.
 
-The template Keybinds page maps the quake console bind (`SUPER+grave` by default) and named scratchpads from the Workspaces page, and the middle-click and display-toggle actions from their own groups.
+The template Keybinds page maps the quake console bind (`SUPER+grave` by default) and named scratchpads from the Workspaces page, the middle-click actions, and the display toggles (`SUPER+O` focused, `SUPER+Shift+O` all, without sleeping) from their own groups.
 
 ## Mouse, axis and gestures
 
@@ -87,7 +87,7 @@ Mouse button binds use the same structure. In the default mode:
 
 - `SUPER+left button` drags to move a window.
 - `SUPER+right button` drags to resize a window.
-- Middle button runs `ojuny-middle-click`. The default maximizes a floating window or zooms a tiled window, then passes the click through. The template Keybinds page configures the floating and tiling actions (`maximize` or `none`; `zoom`, `maximize` or `none`).
+- Middle button runs `ojuny-middle-click`. The default maximizes a floating window or zooms a tiled window, then passes the click through. The template Keybinds page configures the floating and tiling actions (`maximize` or `none`; `zoom`, `maximize` or `none`). A fullscreen window receives only the click.
 
 Axis binds respond to scroll direction. The defaults bind `SUPER+scroll up` to the previous view with a client and `SUPER+scroll down` to the next view with a client.
 
@@ -104,14 +104,9 @@ Swipe tuning on the same page defaults to live gesture transitions on, minimum s
 
 ## Changing a bind
 
-Edit the bind in the template module or with the Keybinds page, then save and rebuild:
+Edit the bind in the template module or with the Keybinds page, then save and rebuild with `sudo ojuny rebuild`. Apply, shell restart and compositor reload behavior is under [Configuration](configuration.md); rebuild modes are owned by the Build and rebuild page in the cli module.
 
-```sh
-sudo ojuny rebuild
-ojuny dux restart
-```
-
-A rebuilt bind needs the new generated `ojuny.toml` linked and loaded. Mango can reload Mango configuration with `SUPER+R` when the config file changes, but activation repointing the store link and restarting the shell is the reliable path. Runtime changes to other settings can be undone by a reload or rebuild.
+Mango can reload its configuration with `SUPER+R` when the generated `ojuny.toml` changes; activation and restart behavior is under [Configuration](configuration.md). Runtime changes to other settings can be undone by a reload or rebuild.
 
 Some binds depend on packages and wrappers installed by the template, such as `ojuny-ghostty`, `dfiles`, `ojuny-snap`, `ojuny-middle-click`, `ojuny-overview`, `ojuny-pinchcontrol` and the screenshot helpers. A bind that fails after editing usually points at a command that is not on the session `PATH`.
 

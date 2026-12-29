@@ -8,9 +8,9 @@ The shell surfaces supplied by Dux Modular Shell and the template: bar, dock, la
 
 ## Shared configuration
 
-Every surface is configured from the same `desktop.ojuny.*` option tree. The shell reads its generated JSON under `~/.config/dms`, described in [Configuration](configuration.md). Template pages under `04-gui` and `03-desktop` write the corresponding options and use `dms ipc call settings set ...` apply commands where a value can change in the running shell immediately. Collection edits such as bar, dock, dashboard and control-center layouts need a save and rebuild.
+Every surface is configured from the same `desktop.ojuny.*` option tree, and the generated JSON link layout is described under [Configuration](configuration.md). Apply and restart behavior is under [Configuration](configuration.md); settings GUI apply behavior belongs to the Settings menu page in the settings-menu module.
 
-The template's Dux settings coverage ledger counts 1099 of 1418 settings leaves as covered at the recorded revision, with theme, font, icon, cursor, wallpaper and matugen values owned by Stylix, compositor and input keys owned by Mango, and runtime state left unexposed. A covered row means a control exists; it does not mean a build or session was run.
+The template's Dux settings coverage ledger counts 1099 of 1418 settings leaves as covered at the recorded revision, with theme, font, icon, cursor, wallpaper and matugen values owned by Stylix, compositor and input keys owned by Mango, and runtime state left unexposed.
 
 ## Bar
 
@@ -32,7 +32,7 @@ The launcher default style is `island`; the template offers `full`, `spotlight` 
 
 ## Dashboard and control center
 
-The dashboard is a full-screen overview with cards, tabs and weather widgets. The template dashboard page enables the Overview, Media, Wallpaper, Weather, Wellbeing and Notifications tabs by default and exposes the card and weather-widget grid. The default dashboard is the exported sysmon layout with a single system-monitor card for CPU, memory, disk, network and GPU metrics, plus weather widgets. The template notes that Dux Calendar has no dashboard view yet, so a calendar dashboard tab remains open work.
+The dashboard is a full-screen overview with cards, tabs and weather widgets. The template dashboard page enables the Overview, Media, Wallpaper, Weather, Wellbeing and Notifications tabs by default and exposes the card and weather-widget grid. The default dashboard is the exported sysmon layout with a single system-monitor card for CPU, memory, disk, network and GPU metrics, plus weather widgets.
 
 The control center combines quick tiles and a widget grid. The template page uses an eight-column grid (kept fixed because the layout is authored for eight columns), multi-page tiles, visible row count, docked or sheet edit layout, and per-widget fields. It exposes the user, battery, disk, quick tiles and other widget configuration through the grid editor.
 
@@ -40,7 +40,7 @@ The control center combines quick tiles and a widget grid. The template page use
 
 The Ojuny menu is the Nix-managed application menu supplied by the `dankMenu` plugin. `SUPER+X` and `SUPER+Escape` toggle it by default. The template's Ojuny menu page chooses whether `SUPER+X` opens the Ojuny application menu or the Quick Links menu (`winmenu`), and edits the structured menu tree.
 
-Menu rows use a Run Command row with `checked` for a toggle. Patches and other modules add entries through `desktop.ojuny.dankMenu.extraEntries.<id>`. The generator merges extras over `desktop.ojuny.dankMenu.menu` with `lib.recursiveUpdate`, so an extra can add a section or a child without editing the base tree. The settings editor reads and writes only `desktop.ojuny.dankMenu.menu`; extras do not appear in the editor and a GUI save does not remove them. A top-level row with `provider = "apps"` keeps no children because the apps provider generates its own submenu.
+Menu rows use a Run Command row with `checked` for a toggle. Patches and other modules add entries through `desktop.ojuny.dankMenu.extraEntries.<id>`. The generator merges extras over `desktop.ojuny.dankMenu.menu` with `lib.recursiveUpdate`, so an extra can add a section or a child without editing the base tree. The settings editor read and write limits are owned by `Settings menu` in `settings-menu`. A top-level row with `provider = "apps"` keeps no children because the apps provider generates its own submenu.
 
 ## Notifications
 
@@ -50,7 +50,7 @@ The template page also offers KAlarm as an optional reminder app, off by default
 
 ## Clipboard
 
-Clipboard history is supplied by the shell plus `wl-clip-persist`, `wl-paste` and `cliphist`, started from Mango `exec_once`. The template Clipboard page defaults to history enabled, persistence across reboots on, clearing at startup on, automatic clearing after one day, a history size of 25 entries, a maximum entry size of about 5 MiB, 25 pinned entries, click-to-paste and enter-to-paste off, compact size, and pinned, edit and delete as the visible entry actions. The clipboard master switch, type filter and overlay options are also exposed. Settings are written to `clsettings.json` in the generated Dux tree.
+Clipboard history is supplied by the shell plus the clipboard helpers started from Mango `exec_once`; the default startup entries are listed under [The session](session.md). The template Clipboard page defaults to history enabled, persistence across reboots on, clearing at startup on, automatic clearing after one day, a history size of 25 entries, a maximum entry size of about 5 MiB, 25 pinned entries, click-to-paste and enter-to-paste off, compact size, and pinned, edit and delete as the visible entry actions. The clipboard master switch, type filter and overlay options are also exposed. Settings are written to `clsettings.json` in the generated Dux tree.
 
 `SUPER+V` invokes the clipboard paste helper. The template installs `ojuny-clipboard-doctor`, which prints the session type, clipboard owners, Wayland and X11 previews, cliphist state, running VSCodium and Ghostty processes and their protocol. Run it once per copy direction and once per start order before changing the autostart clipboard commands.
 
@@ -74,23 +74,18 @@ Night light is controlled through Dux session settings. The template Night light
 
 ## Splash, on-screen keyboard and wallpaper
 
-The login splash defaults to enabled and is described under [The session](session.md).
+The login splash is enabled in the desktop layer by default. Its desktop wiring is under [The session](session.md), and its flags, options, service, assets, behavior and limits are on the Ojuny Login Splash page in the ojuny-login-splash module.
 
-The on-screen keyboard is `wvkbd`, installed and enabled from the template Accessibility page and off by default. It types through the wlroots virtual-keyboard and input-method protocols and is themed with the Stylix palette. The template controls auto-show on text fields, auto-show application ids and title substrings, maximum width, tray toggle, portrait and landscape heights, corner rounding and label size. `SUPER+Alt+O` toggles the keyboard. The tray icon is a StatusNotifierItem process, so no XEmbed proxy is installed. Auto-show uses `--auto` and text-input-v3; terminals never trigger it and GTK applications depend on their input-method path, so use the keybind or the tray there. The focused fork of wvkbd adds working pointer and touch input and keeps the signal controls for hiding, showing and toggling the keyboard.
+The on-screen keyboard is `wvkbd`, enabled from the template Accessibility page and off by default. It is themed with the Stylix palette, and `SUPER+Alt+O` toggles it. The template tray icon is a StatusNotifierItem process, so no XEmbed proxy is installed. Its protocols, auto-show behavior, template options, service checks and limits are owned by the wvkbd page in the wvkbd module.
 
 Stylix supplies the palette, polarity, fonts, icons, cursor and popup opacity when enabled. Wallpaper can be a generated preset (`default`, `floyd`, `stripes`, `waves`, `abstract`, `retro`, `logo` or `city`), a custom image, or files from a user directory; the theme page can also enable cycling with interval or time mode, random order and a transition. Generated presets are drawn with the active Stylix palette.
 
 ## Limits
 
-- The settings coverage ledger records controls, not runtime verification. No build or session has been recorded as tested for the template.
-- Some surface settings apply immediately through shell IPC and others only after a rebuild and shell restart. Check the specific page.
+- The settings coverage ledger records controls, not runtime verification.
 - The ASCII screensaver needs a terminal command that exists in the session and its idle delay must stay below the lock timeout.
 - Night light schedules and location modes depend on accurate system time and, for location mode, location data.
-- Dux Calendar has no dashboard view yet.
-- On-screen keyboard auto-show does not cover every client; terminals need the keybind, tray or trigger list.
-- The splash requires Wayland layer-shell support, and its static frame remains if EGL is unavailable.
 - Screenshot annotation and OCR require the template's helper packages and the configured OCR language packs.
-- Wallpaper cycling state is kept in the writable DMS session copy, so it survives session replacement while the generated session settings have not changed.
 
 ## Sources
 

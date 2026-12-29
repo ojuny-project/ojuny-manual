@@ -4,7 +4,7 @@
 
 ## What this covers
 
-`ojuny-minimal-template`: its role as the bare valid Ojuny template, requirements, setup app and branch selection, generated files, the check app, what is included and excluded, the template contract and extension points. It does not cover the full desktop template, settings pages or installer internals.
+`ojuny-minimal-template`: its role as the bare valid Ojuny template, requirements, included and excluded pieces, check app behavior, minimal-specific apps and differences, contract summary and unique limits. Shared setup flow is on the `Setup script install` page in `install`, generated-file mechanics and discovery are on the `Flake module contract` page in `core`, and annotation rules are on the `Menu and option annotations` page in `settings-menu`.
 
 ## Purpose
 
@@ -20,14 +20,14 @@ Everything else is optional. `nix-settings-gui` is optional because the OS insta
 
 ## Requirements and use
 
-- A fork of the repository. The setup app clones your fork, not the upstream copy.
-- NixOS already installed and booting, with the `nix-command` and `flakes` experimental features enabled. Enable them in `configuration.nix`, apply the change, and open a new shell.
-- `git` on `PATH`.
-- `python3` is supplied by the setup app wrapper and does not need to be on `PATH`.
-- An existing bootloader and filesystem layout. The setup app does not partition a disk or install NixOS; use an Ojuny ISO or nix-connect for a blank machine.
-- The flake declares `x86_64-linux` and `aarch64-linux` systems and two default hosts, `ojuny` and `ojuny-aarch64`. The draft contract names `x86_64-linux` as the required system.
+Minimal uses the shared NixOS, experimental features, `git`, `python3`, fork
+and bootloader requirements on the `Setup script install` page in the `install`
+module. The flake declares `x86_64-linux` and `aarch64-linux` systems and two
+default hosts, `ojuny` and `ojuny-aarch64`; the draft contract names
+`x86_64-linux` as the required system.
 
-Fork the repository, then run the setup app from the fork or from the upstream flake:
+Fork the repository, then run the setup app from the fork or from the upstream
+flake:
 
 ```sh
 nix run .#setup
@@ -35,7 +35,9 @@ nix run .#setup
 nix run github:ojuny-project/ojuny-minimal-template#setup
 ```
 
-The setup app asks for the git URL of your fork, lists branches from the fork, asks which branch to use, and asks for a clone location. Afterwards it runs the hardware, user and host generators, adds the files to Git, and offers a rebuild.
+The fork, branch and prompt flow is documented on the `Setup script install`
+page in `install`. Minimal differences: the setup has no desktop pre-build
+target list.
 
 To check a fork before installing it:
 
@@ -43,38 +45,13 @@ To check a fork before installing it:
 nix run .#check
 ```
 
-## Branch selection and setup prompts
-
-The setup script stays the same shape as the standard template flow:
-
-1. Enter the git URL of your fork. An empty answer stops with `setup: no URL given, aborting`.
-2. If no branch was preset, the script lists heads from the fork with `git ls-remote --heads`. An empty answer uses the repository default; a listed name or free text is accepted. An unreachable fork lists no branches but does not fail the script.
-3. A non-empty branch is checked with `git check-ref-format --branch`; an invalid name stops with exit 2. Skip the prompt with `--branch <name>`, `-b <name>` or `OJUNY_BRANCH=<name>`. A missing `--branch` value or an unknown argument exits 2.
-4. Choose a clone location. The default is `~/repos/nix-flake`, or `OJUNY_CLONE_DIR`. An existing path stops the script rather than merging.
-5. Clone the fork at the chosen branch.
-6. Read the previous `system.stateVersion` from the running Ojuny flake source or `/etc/nixos/configuration.nix`, defaulting to `26.11` on a fresh system.
-7. Run `generate-hw --force`, `generate-user --force --state-version <version>`, and `create-new-system --force --state-version=<version> --hostname=<host>`. The hostname prompt defaults to the current host name.
-8. Run `git add -A`, then offer a rebuild. Answering yes performs a boot-mode rebuild and asks whether to reboot. Answering no leaves the configuration ready and prints how to rebuild later.
-
-On an installed system, apply later changes with the `ojuny` CLI:
-
-```sh
-sudo ojuny rebuild          # build and switch the running system
-sudo ojuny rebuild boot     # build and make the new generation the boot default
-```
-
-The setup app offers the boot-mode rebuild itself. The minimal setup has no desktop pre-build target list.
-
 ## Generated files
 
-| File | Module | Contents |
-| --- | --- | --- |
-| `modules/00-hardware.nix` | `system-hardware` and `system-bootloader` | Filesystems, swap, kernel modules, CPU microcode and host platform, plus systemd-boot on UEFI or GRUB on BIOS. Reuses `/etc/nixos/hardware-configuration.nix` when present, otherwise runs `nixos-generate-config --show-hardware-config`. Adds open LUKS device lines by parent partition UUID, detects a split `/efi` plus XBOOTLDR layout, and selects BIOS GRUB from the root disk or an explicit boot device. |
-| `modules/00-host.nix` | `flake.nixosConfigurations.<host>` | Host registration. `create-new-system` adds a host entry using `self.modules.nixos.host-imports`; the generators update the configuration hostname, state version and repository path in `modules/minimal-system.nix` or the discovered configuration module. |
-| `modules/00-user.nix` | `users` | Generated account module with a `@menu` header, account description, `uid = 1000`, hashed password, groups, optional shell and SSH keys. `prepare-repo` also writes `ojuny.primaryUser`; the interactive generator leaves that option at its default. The generator hashes the password with `mkpasswd` using yescrypt, falling back to sha-512; an empty password leaves the account locked. |
-| `modules/facter.json` | no module | Written when `nixos-facter` succeeds. If the probe fails or the tool is missing, the existing report is kept or no report is written. The minimal base configuration does not import a facter profile page. |
+Minimal uses the fallback layout: `modules/00-hardware.nix` for `system-hardware` and `system-bootloader`, `modules/00-host.nix` for `flake.nixosConfigurations.<host>`, `modules/00-user.nix` for `users`, and `modules/facter.json` with no module. Discovery by module name, fallback rules, generated-file mechanics and `ojuny.repoPath` are on the `Flake module contract` page in `core` and the `Setup script install` page in `install`. The hardware module has no `@menu`; do not hand-edit it.
 
-`generate-hw` bootloader detection uses `OJUNY_BOOTLOADER` when set, then the UEFI firmware probe, then an existing `/etc/nixos/configuration.nix`, then `/sys/firmware`, and asks as a last resort. The hardware module is rewritten by `generate-hw`; do not hand-edit it.
+The generated user module carries the settings annotations and account data
+described on the `Setup script install` page in the `install` module; account
+behavior is on the `Users and accounts` page in `users`.
 
 The hand-written `modules/minimal-system.nix` defines the base configuration:
 
@@ -95,19 +72,7 @@ The tracked `00-hardware.nix` and `00-user.nix` are neutral defaults for the two
 
 `nix run .#check -- --system` also evaluates the system toplevel derivation and requires generated hardware. `nix run .#check -- --static` skips Nix evaluation. The flake's `checks.template` runs the static check, so `nix flake check` executes it.
 
-The flake also exposes these preparation apps for the installer and for manual use:
-
-| App | Purpose |
-| --- | --- |
-| `setup` | Interactive fork clone and generation flow. |
-| `generate-hw` | Write the hardware and bootloader modules and run the facter probe. Accepts `--force`. |
-| `generate-user` | Write the user module. Accepts `--force`, `--state-version`, `--home-manager` and `--no-home-manager`. |
-| `create-new-system` | Write hostname, state version, repository path and host registration. Accepts `--force`, `--state-version=` and `--hostname=`. |
-| `prepare-repo` | Prepare a clone in place or copy a template into an empty root. Accepts `--root`, `--template`, `--username`, `--fullname`, `--hashed-password`, `--shell`, `--hostname`, `--timezone`, `--locale`, `--keymap`, `--state-version`, `--clone-relative`, `--select`, `--home-manager`, `--no-home-manager`, `--force` and `--non-interactive`. |
-| `regenerate-hardware` | Regenerate the hardware and bootloader modules for a root or a mounted target root. Accepts `--root`, `--target-root`, `--firmware`, `--boot-device` and `--extra-boot-config`. |
-| `check` | Validate the template, optionally with system evaluation. |
-
-The apps discover files by flake module name and keep a module file in its existing location. When no module exists they write the fallback paths under `modules/`. The minimal template does not expose an `ojuny-bootorder` app; that helper is optional in the template contract and matching ISOs fall back to their bundled helper.
+The flake also exposes `setup`, `generate-hw`, `generate-user`, `create-new-system`, `prepare-repo`, `regenerate-hardware` and `check`. Shared preparation semantics and argument lists are on the `Flake module contract` page in `core` and the `Setup script install` page in `install`. Minimal adds the `check` app and has no lifecycle app; `ojuny-bootorder` is absent, so matching ISOs fall back to their bundled helper.
 
 ## What is included
 
@@ -123,7 +88,7 @@ The apps discover files by flake module name and keep a module file in its exist
 - No settings GUI or `@menu` pages beyond the generated user module.
 - No application catalog beyond the base system tools.
 - No patches, secrets store, binary cache, Hydra or installer implementation.
-- No Home Manager input. The generators omit the Home Manager user block when the flake does not declare `home-manager`.
+- No Home Manager input.
 - No multi-host shape in the starter beyond the two default system hosts; a user can add hosts after forking.
 
 ## Template contract
@@ -139,32 +104,34 @@ The draft defines the whole contract as follows. A template is valid when it mee
 7. The ability to accept an injected user, hostname and hardware profile from an installer without editing the hand-written pages.
 8. After installation, the system boots and runs.
 
-For another outcome, keep the same module names and collection: the installer and settings tools find `system-configuration`, `users`, `host-imports`, `system-hardware`, `system-bootloader`, `system-hardware-quirks` and `flake.nixosConfigurations.<host>` by declaration, not by path. `prepare-repo` and `regenerate-hardware` are the preparation apps installers and nix-connect look for; `ojuny-bootorder` is optional. `ojuny.repoPath` is the single source of truth for the installed flake location and defaults to `repos/nix-flake` under the primary user's home.
+To remain installable, keep the module names, collection mechanism and
+preparation applications described on the `Flake module contract` page in the
+`core` module.
 
 ## Extension points
 
 Add capabilities after forking while keeping the contract:
 
 - Add a desktop or compositor as a new `flake.modules.nixos.*` module and import it from `host-imports`. It remains optional unless the base boot path depends on it.
-- Add `nix-settings-gui` and settings pages using the `@menu` and `@option` annotation rules. Annotated options must stay in plain attribute sets, not lists, `map`, `forEach`, `lib.mkMerge` or `lib.optionalAttrs`.
+- Add `nix-settings-gui` and settings pages; the annotation rules and module shape constraints are on the `Menu and option annotations` page in `settings-menu`.
 - Add an application catalog, patches or a patch switch as separate modules. The base system does not depend on them.
-- Add a Home Manager input and modules. `generate-user` detects `home-manager` in `flake.nix` and writes the user Home Manager block automatically; `prepare-repo` can force the choice with `--home-manager` or `--no-home-manager`.
+- Add a Home Manager input and modules; the generator behavior is on the `Setup script install` page in `install` and account behavior is on the `Users and accounts` page in `users`.
 - Add secrets, a binary cache, a live image base or multiple hosts. `ojuny-liveimg` requires `flake.modules.nixos.liveimg-base` and has no fallback, so a live image needs that module added explicitly.
-- Add `system-hardware-quirks` or a facter profile page for hardware-specific profiles. `regenerate-hardware` supports it once the module exists or uses the fallback path.
+- Add `system-hardware-quirks` or a facter profile page for hardware-specific profiles; see the `Flake module contract` page in `core` and the `Hardware configuration` page in `hardware`.
 
 Do not hand-edit generated hardware or user files after the setup script writes them. Regenerate hardware with `nix run .#regenerate-hardware` or the setup app.
 
 ## Limits
 
-- The starter has no desktop, graphical session, settings GUI, application catalog, patches or secrets. It is not a comfortable daily-driver desktop by itself.
-- No full setup run, VM boot test or installer-driven install is recorded in this repository; the draft leaves those to consuming products. The repository has static and inventory checks, not a recorded hardware boot.
-- The default `modules/00-hardware.nix` describes a generic `/dev/sda1` root and BIOS GRUB layout for the two default hosts. Build a real machine only after generating hardware; otherwise the configuration describes the wrong disk.
-- `system.stateVersion` defaults to `26.11`. On an existing install the setup script reads the previous value, and the value should not be changed to match a later release.
-- The interactive `generate-user` script does not update `ojuny.primaryUser`; it stays at its `user` default. If you choose a different username through `setup`, set `ojuny.primaryUser` in the configuration, or use `prepare-repo`, which writes it.
-- `generate-hw` overwrites the generated hardware module and depends on `nixos-generate-config`. `nixos-facter` is optional; if the probe fails or the tool is missing, the existing facter report is kept or none is written.
-- No Home Manager input is present. The generated user module omits the Home Manager block until a fork adds the input and enables it.
-- The flake declares `x86_64-linux` and `aarch64-linux` hosts, but the draft minimum contract names `x86_64-linux`; test any other target before relying on it.
-- There is no `ojuny-bootorder` app, no lifecycle app and no installer implementation. The template is installed through the Ojuny template setup path or an Ojuny installer.
+Shared setup and generator limits are on the `Setup script install` page in
+`install` and the `Flake module contract` page in `core`; shared hardware limits
+are on the `Hardware configuration` page in `hardware`.
+
+- Build a real machine only after generating hardware; the checked-in default otherwise describes the wrong disk.
+- `system.stateVersion` defaults to `26.11`; keep the existing value on an installed system.
+- The interactive `generate-user` script does not update `ojuny.primaryUser`; set it in the configuration or use `prepare-repo`, which writes it.
+- The draft minimum contract names `x86_64-linux`; test other targets before relying on them.
+- There is no installer implementation; the template is installed through the Ojuny template setup path or an Ojuny installer.
 - The setup and generator helpers trust the current repository; keep one fork and one branch per device and review generated files before rebuilding.
 
 ## Sources

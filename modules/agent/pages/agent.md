@@ -24,13 +24,7 @@ The patch asserts that both of these are true and does not enable them itself:
 
 If either is missing, evaluation fails with the assertion message. `patch-ojuny-agent` depends on `patch-development` in its metadata, so installing it also installs Development first when needed.
 
-To remove the patch:
-
-1. Turn "Ojuny agent" off and rebuild.
-2. Run `ojuny-patches remove patch-ojuny-agent`.
-3. Rebuild again.
-
-Removing the module while the switch is still on leaves an option without a declaration and fails evaluation.
+To remove the patch, turn "Ojuny agent" off, rebuild, remove it with `ojuny-patches`, and rebuild again. The `Patches` page in the `patches` module owns the remove order and why removing an enabled module breaks evaluation.
 
 The settings page exposes these options:
 
@@ -64,8 +58,6 @@ It cannot rebuild, activate a generation, use `sudo`, install packages, or chang
 ### `ojuny-assist`
 
 `ojuny-assist` is the read-only explainer. It answers questions about Ojuny, the settings menu, patches, the flake and the `ojuny` CLI. It can read files, use `ojuny-agent-cli` read-only commands, run read-only `ojuny` diagnostics, and use web search or web fetch. It cannot edit, sync, revert, lock, rebuild, or mutate anything. Its shell is read-only, its `edit`, `write` and `patch` permissions are denied, and network clients such as `curl`, `wget`, `nc`, `socat`, `ssh`, `scp` and `rsync` are denied. If the user asks for a change, it explains the exact setting or file and points to `ojuny-agent` or the settings GUI.
-
-Both agents load the flake `AGENTS.md` when it exists. The patch does not create that file. Until it lands, the embedded guide is the source of truth, and `ojuny-agent-cli guide` prints the same guide.
 
 An open OpenCode session keeps its stored agent. The status output includes a hint to switch agents with `/agents`.
 
@@ -123,9 +115,9 @@ $ ojuny-agent-cli --yes revert --all
 $ ojuny-agent-cli --yes lock
 ```
 
-`--dry-run` prints the planned mutation for sync, revert and lock without changing files. `--json` emits the standard `{"schema":1,"command":...,"ok":...,"data":...,"error":...}` envelope.
+`--dry-run` prints the planned mutation for sync, revert and lock without changing files. `--json` uses the shared envelope documented on the `ojuny CLI` page in the `cli` module.
 
-Mutating commands never accept `--flake`. They always use the configured Ojuny flake, so the CLI cannot be pointed at another repository. The CLI never pushes and never rewrites history. Read-only commands accept `--flake PATH` and `--host NAME`; mutating commands resolve the flake from `OJUNY_FLAKE`, the `flake_path` in nix-settings-gui's config, or the default `~/repos/nix-flake` path, and do not use the current Git root fallback.
+Mutating commands never accept `--flake`. They always use the configured Ojuny flake, so the CLI cannot be pointed at another repository. Read-only commands accept `--flake PATH` and `--host NAME`; mutating commands resolve the flake from `OJUNY_FLAKE`, the `flake_path` in nix-settings-gui's config, or the default `~/repos/nix-flake` path, and do not use the current Git root fallback.
 
 What the read-only commands report:
 
@@ -174,8 +166,6 @@ The agent never guesses a conflict resolution. It explains both sides, proposes 
 
 `revert <path>` only accepts a path inside the flake. Tracked files are restored from `HEAD`; untracked files are deleted. `revert --all` restores tracked changes from `HEAD`; it does not delete unrelated untracked files. `lock` runs `nix flake lock` and then validates the result.
 
-The CLI never pushes and never rewrites history. Push remains a manual Git action.
-
 ## Validation
 
 `ojuny-agent-cli validate` runs:
@@ -192,7 +182,7 @@ The contributor gate remains `sh scripts/check-baseline.sh`. That script runs `n
 
 ## Documentation and AGENTS.md
 
-`ojuny-agent-cli guide` prints the shared guide used by both agent prompts. The agents also load the flake `AGENTS.md` when it exists. `AGENTS.md` is a separate contributor guide and is not created by this patch; `ojuny-agent-cli docs` checks whether it and the other listed documents exist.
+`ojuny-agent-cli guide` prints the shared guide used by both agent prompts and is the source of truth until the flake `AGENTS.md` exists; the agents load `AGENTS.md` when it exists. `AGENTS.md` is a separate contributor guide and is not created by this patch; `ojuny-agent-cli docs` checks whether it and the other listed documents exist.
 
 ## Limits
 
@@ -201,7 +191,6 @@ The contributor gate remains `sh scripts/check-baseline.sh`. That script runs `n
 - The agents do not replace the settings GUI. Both edit the same modules, and the GUI cannot create options that a module does not declare.
 - The agents do not push. Push remains a manual Git action.
 - The agents do not rebuild or activate. The user runs the rebuild.
-- The agent CLI never accepts `--flake` for mutating commands. Validate and sync always target the configured Ojuny flake.
 - Validation checks parse, format, baseline or flake check, and host evaluation. It does not build the system or prove a boot succeeds.
 - `ojuny-assist` denies network clients. `ojuny-agent` asks for approval before network clients and allows web search and fetch as read-only tools.
 - The permission and prompt behavior is described from the patch source and metadata. No end-to-end OpenCode session, sync conflict or validation run is recorded in the documentation.

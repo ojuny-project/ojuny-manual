@@ -4,99 +4,57 @@
 
 ## What this covers
 
-The first login after a template setup or installer run: the greeter and session, the network, the display, the hardware profile, the settings menu, the account password, desktop changes, the optional Secure Boot flow, committing the flake and verifying the result. It does not cover the install itself, recovery from a failed boot or the full settings reference. See [Mainline template](overview.md) for generated files and [Settings pages](settings-pages.md) for the page map.
+The first login after a template setup or installer run and the expected checks: the greeter and session, network, display, hardware profile, settings menu, account password, desktop changes, optional Secure Boot, committing the flake and verifying the result. Shared procedures live on their owning pages: `Settings menu` in `settings-menu`, `Users and accounts` in `users`, `Secure Boot` in `secure-boot`, `Multiboot` in `multiboot`, `Recovery` in `recovery`, `Hardware configuration` in `hardware`, the desktop pages and `Configuration` in `ojuny-desktop`, and `Build and rebuild` in `cli`. This page does not cover the install itself or the full settings reference. See [Mainline template](overview.md) for the repository and template facts and [Settings pages](settings-pages.md) for the page map.
 
 ## Log in
 
-Remove the installation media before restarting. At the greeter, select the Ojuny session and log in with the account written by the setup generator or installer. The greeter is the Dux greeter (`programs.dms-greeter`) with the sway compositor; the session starts MangoWM and then Dux Modular Shell. The greeter auto-login option is off by default.
+Remove the installation media before restarting. At the greeter, select the Ojuny session and log in with the account written by the setup generator or installer. The greeter, session, compositor and auto-login behavior are on the `The session` page in `ojuny-desktop`.
 
 If the machine boots to a text login, the graphical session did not start. Check the journal or boot log from the TTY, then inspect the Login page configuration after logging in. Plymouth quits before the greeter starts and retains its last frame until the session draws.
 
 ## Connect to the network
 
-NetworkManager is enabled on the Networking page. Connect through the desktop control center's network widget or use NetworkManager tooling directly. The Networking page also owns the firewall, DNS resolvers, static hosts, the WireGuard profile folder and Wi-Fi power saving.
-
-WireGuard profile files placed in `~/.config/ojuny/wireguard` (or the configured profile directory) are imported into NetworkManager and appear in the Dux VPN panel. Removing a file removes its imported profile. `Connect VPN at boot` enables autoconnect for one named profile and disables it for the others.
+NetworkManager is enabled on the Networking page. Connect through the desktop control center's network widget or use NetworkManager tooling directly. Network behavior, firewall, DNS, static hosts, WireGuard profiles and Wi-Fi settings are on the `Networking` page in `networking`.
 
 An unattended install does not configure Wi-Fi. Use a wired connection for the first boot, then join a wireless network from the control center or the Networking page.
 
 ## Check the display
 
-Open the Display page and add the outputs the machine actually reports. The template starts with an empty monitor table; the output name is the monitor identity. Set resolution, refresh rate, scale, position, HDR and tearing options before tuning the bar, gaps or borders. A monitor that is replaced needs the old row removed and the new one added. Auto rotation uses `iio-sensor-proxy` and has no effect on a machine without an accelerometer.
+Open the Display page and add the outputs the machine actually reports; monitor
+rules and limits are on the `Windows and workspaces` page in `ojuny-desktop`.
 
 `SUPER+K` opens the searchable keybind menu. If a display change makes the screen unreadable, switch to a TTY with `Ctrl+Alt+F2`, edit the monitor entries in `modules/02-core/01-display.nix`, and apply with `sudo ojuny rebuild`.
 
 ## Review the hardware profile
 
-The hardware report at `modules/facter.json` is written by `generate-hw` or the installer when `nixos-facter` can run. Open the Hardware profile page. It shows the detected model, selected profile, coverage state, effective GPU layout and GPU source.
-
-If the detected profile is wrong, choose a profile in the dropdown, then apply the choice without running a root hardware probe:
-
-```sh
-cd ~/repos/nix-flake
-nix run .#regenerate-hardware -- --profile-only
-git add modules/backend/00-hardware-quirks.nix
-```
-
-A concrete profile is a manual override and wins over detection. An unmatched machine writes no `nixos-hardware` import and the command reports `unmatched`; an unsupported row writes no import and reports the profile as `unsupported`. Coverage rows are all `untested` or `unsupported` in this repository pass. If the facter report is missing or the probe failed, the profile stays on `auto` and falls back according to the facter report and hardware table.
+The Hardware profile page shows the detection result; the report, override
+procedure and shared behavior are on the `Hardware configuration` page in
+`hardware`.
 
 ## Open the settings menu
 
-Start `nix-settings-gui` from the application menu. Every page with an `@menu` header appears as one menu, grouped by its `category` string and ordered by `order`; the left pane lists one menu per annotated page. Use the search field to find a page by name and the system-only checkbox to hide pages the current host does not import.
-
-Changes are staged until saved. `Save & rebuild` writes the Nix files and runs the rebuild command configured for the settings GUI. Defaults come from `/etc/nix-settings-gui/integration.json` (the rebuild command is `sudo ojuny rebuild`), and user overrides come from `~/.config/nix-settings-gui/config.json`; the Configure panel writes that user file when saved.
-
-Some runtime values carry an apply command and reach the running session as they change when immediate apply is on. Layout edits, bar presets that need a rebuild and package changes wait for the next rebuild. Unless the password and account are being changed, the usual command on an installed system is:
-
-```sh
-sudo ojuny rebuild
-```
-
-Use `sudo ojuny rebuild boot` when the running session should stay untouched until the next boot.
+Start `nix-settings-gui` from the application menu. The window, save flow and rebuild options are documented on the `Settings menu` page in `settings-menu`. Apply changes with `sudo ojuny rebuild`; the switch, boot, test and rollback forms are on the `Build and rebuild` page in `cli`.
 
 ## Set the password and account
 
-`users.mutableUsers` is `false`. The account password is a hash in `modules/01-users/01-user.nix`, so a runtime `passwd` change is not the supported path. Change the password on the Users page and rebuild. The Users widget manages `users.users` and, with `homeManager = true`, the sibling home-manager user block.
-
-A hash in the flake rolls back with the configuration. If you enable mutable users, account state becomes imperative and does not roll back with the flake. The setup script's default groups are `networkmanager`, `wheel`, `video` and `input`, and the default login shell is zsh.
+Change the password on the Users page and rebuild with `sudo ojuny rebuild`; a
+runtime `passwd` change is outside the supported workflow. Account behavior,
+the generated module and the Users widget are documented on the `Users and
+accounts` page in `users`.
 
 ## Change the desktop
 
-The bar, dock, launcher, dashboard, control center and application menu are Dux Modular Shell surfaces. The dock is off by default. Bar presets and their layouts come from `ojuny-desktop`; the template keeps the preset dropdown, the custom bar editor and the widget catalog. Edits to layout and bar presets wait for a rebuild.
-
-The Theme page selects a base16 colour scheme pinned by the Stylix and settings-GUI inputs; the default palette is `everforest-dark-hard`. Wallpaper presets are recolored from the active palette, while a custom image is used as-is. Wallpaper cycling and other session state live in `~/.local/state/dms`, which stays writable. Generated configuration files are symlinks into the Nix store, so do not edit them in place.
-
-The theme picker is a desktop session control. It is not available in the terminal reader.
-
-Other runtime controls, including brightness, volume, monitor gamma, night light and sound effects, can apply immediately through their configured apply commands where the page provides one. Settings that rebuild Nix modules wait for the rebuild.
+Use the Theme page to select the palette and wallpaper, and use the Dux surfaces for the bar, dock, launcher, dashboard, control center and application menu. Layout edits and bar presets wait for the next rebuild. Generated configuration and desktop behavior are documented on the `Configuration` page and the other desktop pages (`The session`, `Surfaces`, `Keybinds`) in `ojuny-desktop`.
 
 ## Optional: Secure Boot
 
-Secure Boot is available only on UEFI systems that already boot with systemd-boot. It is not available on a BIOS install with GRUB, and the installer does not enable it. If Windows or BitLocker is present, export and confirm the BitLocker recovery key before enrolling keys; enrollment changes PCR measurements and Windows may demand the key on the next boot.
+Follow the manual post-install enrollment, repair and verification flow on the `Secure Boot` page in `secure-boot`; it covers the UEFI and systemd-boot requirement and the BitLocker recovery key warning.
 
-The Secure Boot page drives a stage-based flow from live firmware and key state:
-
-1. Check that `bootctl status` reports UEFI and systemd-boot.
-2. Create keys under `/var/lib/sbctl` with `sudo sbctl create-keys`, then enable Secure Boot on the page and rebuild with `sudo ojuny rebuild`.
-3. Verify signatures with `sudo sbctl verify`.
-4. Put the firmware in Setup Mode from the firmware menu or `systemctl reboot --firmware-setup`. Reset the Platform Key or delete the listed signatures as appropriate for the board.
-5. Enroll keys with `sudo sbctl enroll-keys --microsoft`; on Framework add `--firmware-builtin`. Do not clear the signature database (`dbx`).
-6. Enable Secure Boot in firmware and check that `bootctl status` reports `enabled (user)`.
-
-The page offers enrollment only when `sbctl status` reports Setup Mode enabled, shows separate firmware reboot steps for resetting to Setup Mode and enabling Secure Boot, and provides a `Repair Secure Boot keys` action. A failed enrollment does not advance the flow. The optional multiboot rEFInd helper and recovery UKI are signed with the same keys; enabling measured boot changes the PCR 4 policy and requires re-enrollment. If the `dbx` variable is missing or empty, restore the firmware Secure Boot factory settings and enroll again.
+The optional multiboot helper is documented on the `Multiboot` page in `multiboot`; the recovery UKI and boot order are documented on the `Recovery` page in `recovery`.
 
 ## Commit the configuration
 
-The flake is a git repository. Commit after a successful rebuild so the next change and any patch stay reviewable:
-
-```sh
-cd ~/repos/nix-flake
-git status
-git add -A
-git commit -m "configure ojuny"
-```
-
-If the setup used a prepared fork or an origin, push the commit to the remote. Without an origin, the repository stays local.
+The flake is a git repository. Commit after a successful rebuild so the next change and any patch stay reviewable. The commit, push and reload flow is on the `Lifecycle operations` page in `lifecycle`.
 
 ## Verify
 
@@ -110,18 +68,14 @@ ojuny bootorder status
 ojuny multiboot status
 ```
 
-Secure Boot, when configured, should report `enabled (user)` from `bootctl status`. No repository records a transcript of this first boot.
+Secure Boot, when configured, should report `enabled (user)` from `bootctl status`.
 
 ## Limits
 
-- No first boot has been recorded end to end. Hardware detection is checked against a profile table, and no profile row is marked tested on Ojuny hardware.
-- Secure Boot is a manual, best-effort flow with no recovery guarantee. A bad key or firmware setting can leave the machine unbootable. The flow does not work on BIOS or GRUB installs and does not cover BitLocker key recovery.
-- The multiboot helper is UEFI only and off by default. The recovery UKI is x86_64 only and lives on the same ESP, so it does not help if that ESP is corrupted.
-- Unattended ISO installs have no Wi-Fi configuration; use a wired connection for the first boot.
-- The first-boot page describes the current generated configuration, but disk and memory use are not measured and the setup path has no full-run transcript.
-- The setup source contains a test-only branch for the username `den` that activates the temporary SSH test module. Do not use that name for a real account.
-- `system.stateVersion` and `home.stateVersion` are not exposed in the settings GUI and must not be changed to match a later release.
-- The settings scanner only edits existing annotated values. Options inside lists, `map`, `forEach`, `lib.mkMerge`, `lib.optionalAttrs` or wrapped in a function call are not editable in the GUI; change the module shape instead.
+Topic-specific limits are on their owning pages: `Secure Boot` in `secure-boot`,
+`Multiboot` in `multiboot`, `Recovery` in `recovery`, `Hardware configuration`
+in `hardware`, `Users and accounts` in `users`, `Settings menu` and `Menu and
+option annotations` in `settings-menu`, and `Build and rebuild` in `cli`.
 
 ## Sources
 

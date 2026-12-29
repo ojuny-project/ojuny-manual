@@ -6,18 +6,9 @@
 
 The `ojuny flake` category, the `ojuny rebuild` category and its switch, boot, test and rollback forms, the `ojuny build`, `ojuny shell` and `ojuny develop` wrappers over `nom`, input resolution, flags and failure behavior. It does not cover the settings menu or patch lifecycle.
 
-Check the installed binaries first:
-
-```console
-$ ojuny --version
-ojuny 0.1.0
-$ ojuny-patches --version
-ojuny-patches 0.1.0
-```
-
 ## Flake context and discovery
 
-Every flake command and every rebuild resolves the flake path in this order: `--flake`, `OJUNY_FLAKE`, `/etc/ojuny/flake-path`, `flake_path` in `~/.config/nix-settings-gui/config.json`, the current Git root containing `flake.nix`, then `~/repos/nix-flake`. The host comes from `--host` or `OJUNY_HOST`, then the only `nixosConfigurations` entry, then the current hostname when it matches an entry. A missing path or ambiguous host exits 5 with a hint.
+Flake commands and rebuilds use the flake and host discovery documented on the `ojuny CLI` page in this module. A missing path or ambiguous host exits 5 with a hint.
 
 Flake commands print a context block with the flake path, host, Git branch and short revision with `clean` or `dirty`, Nix version, input short revisions and result:
 
@@ -45,9 +36,9 @@ The block starts with `result: pending` for commands that run work and ends with
 | `sudo ojuny rebuild test` | Build and activate until the next reboot. |
 | `sudo ojuny rebuild rollback [generation]` | Roll back to the previous generation or an explicit generation. Requires root. |
 
-The rebuild command does not reload the desktop session or hold the terminal open after it finishes. When a rebuild is started from `nix-settings-gui`, the GUI owns the session reload, the splash and the terminal pause. From a terminal, reboot or reload the session yourself when the change needs it.
+The rebuild command does not reload the desktop session or hold the terminal open after it finishes. From a terminal, reboot or reload the session yourself when the change needs it. When a rebuild is started from `nix-settings-gui`, session reload, splash and terminal pause are on the `Settings menu` page in the `settings-menu` module.
 
-The CLI never calls `sudo` itself. Prefix rebuilds with `sudo` on a normal desktop login; without root the underlying activation fails, and the CLI reports a backend failure. A root-only environment without sudo can run it as root, but the CLI resolves the invoking user's home from `SUDO_USER` when available, so run it from the user's session or pass `--flake` explicitly.
+Prefix rebuilds with `sudo` on a normal desktop login; without root the underlying activation fails, and the CLI reports a backend failure. A root-only environment without sudo can run it as root, but the CLI resolves the invoking user's home from `SUDO_USER` when available, so run it from the user's session or pass `--flake` explicitly. Root and sudo-hint behavior is on the `ojuny CLI` page in this module.
 
 ### Dry run
 
@@ -104,7 +95,7 @@ For `build` and `shell`, inputs resolve as follows:
 - Any other bare name in `ojuny build` becomes `nixpkgs#name`.
 - Any other bare name in `ojuny shell` resolves through the discovered flake's `legacyPackages` package set for the current system when that output exists. If the flake has no `legacyPackages` for the system, the CLI reads the flake's locked `nixpkgs` input from `flake.lock` and uses that revision without overlays. If neither is available, the name falls back to `nixpkgs#name`.
 
-The shell helper detects the system from `uname -m` (`x86_64` or `aarch64`) and adds `-linux`. Flake discovery uses the same order as the flake category.
+The shell helper detects the system from `uname -m` (`x86_64` or `aarch64`) and adds `-linux`. Flake discovery is on the `ojuny CLI` page in this module.
 
 ### Flags
 
@@ -115,12 +106,11 @@ Extra flags for `nom` are forwarded after `--` or after the inputs. In `ojuny bu
 ## Limits
 
 - No live build or reboot transcript is recorded in the owning repositories. The flake, rebuild and `nom` wrappers are described from their scripts and tests.
-- `--dry-run` is honored by `rebuild` and by steps that go through the CLI executor. `flake update`, `validate`, `build` and `activate` call Nix directly and can still execute under `--dry-run`; pass `--yes` only where prompted, and do not treat `--dry-run` as a guarantee for those handlers.
-- `ojuny rebuild` builds through `nom` and does not reload the desktop session. A switched system can keep the previous session state until logout or reload; the settings GUI handles its own reload path.
-- System mutations require root. The CLI prints a sudo hint instead of escalating. Rollback without a generation needs a terminal; non-interactive callers must pass the generation number.
+- Shared `--dry-run` and `--verbose` caveats are on the `ojuny CLI` page in this module; `--dry-run` with `rebuild` behaves as described under Dry run.
+- Rollback without a generation needs a terminal; non-interactive callers must pass the generation number.
 - An unreviewed or failing configuration is not rolled back automatically. `rebuild boot` and `activate --boot` keep the running system on the old generation until reboot; choose a boot-mode rebuild when you need that escape route.
 - One flake describes one host. Host selection can match the current hostname only; pass `--host` for another configuration in the same flake.
-- Disk and memory use are not measured. `--serial` limits build jobs for the host build but other processes still use memory.
+- `--serial` limits build jobs for the host build but other processes still use memory.
 
 ## Sources
 

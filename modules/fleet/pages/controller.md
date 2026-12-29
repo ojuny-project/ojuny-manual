@@ -116,18 +116,7 @@ Planned tests:
 
 ## Limits and non-goals
 
-- Not a drop-in Entra ID or Intune replacement.
-- No cloud service; the controller is self-hosted.
-- No Windows endpoint management.
-- No guarantee that every network permits a port-free VPN.
-- No multi-controller high availability in the first scope.
-- No automatic policy authoring by AI and no automatic remediation.
-- No telemetry sent outside the fleet.
-- No built-in support team or certification program.
-- Fleet does not manage Ojuny Pro, Console or Home Server installations; it
-  deploys its own `ojuny-endpoint` template.
-- The repository is not implemented: there is no flake, module, script, test
-  or install route to evaluate.
+Fleet-wide non-goals and shared status are on [Fleet overview](overview.md).
 
 ## Open questions
 

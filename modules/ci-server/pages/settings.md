@@ -7,29 +7,26 @@
 The configuration surface of `ojuny-ci-server`: the browser settings workflow,
 the CI identity and account model, and the Jobs, Builder, Cache, Storage,
 Network, Web UI settings, Remote management, Hydra and System pages with their
-defaults and validation rules.
+CI-specific defaults and validation rules.
 
 ## Settings workflow
 
-The server exposes `nix-web-gui` on `ci.network.interface:8787` by default.
-`nix-settings-gui` on a workstation edits the same comment-driven pages. Both
-write ordinary Nix assignments. After saving a change, update the device with
-`nix-connect` or rebuild locally with `sudo ojuny rebuild` (or
-`sudo ojuny rebuild boot` when boot mode is wanted).
+The server exposes a browser settings surface through `nix-web-gui`; listener
+defaults are on Web UI settings below. `nix-settings-gui` on a workstation edits
+the same comment-driven pages. Both write ordinary Nix assignments. Apply saved
+changes with `nix-connect` or `sudo ojuny rebuild`; rebuild modes are on `Build
+and rebuild` in `cli`. Web GUI behavior, login and sessions are on `nix-web-gui`
+in `nix-web-gui`.
 
 The option declarations and annotated defaults are in `nixos/` and `modules/`.
-`modules/` holds the flake-parts module declarations that setup and installers
-rewrite. Setup and the installer write `modules/00-user.nix` before evaluation;
-`ci.adminUser` is derived from `ojuny.primaryUser` there, falling back to the
-generated account. The installer also writes `networking.hostName`,
-`system.stateVersion` and `ojuny.repoPath` into `modules/00-system.nix`. Setup
-writes `ojuny.repoPath` to the clone directory.
+Setup writes `modules/00-user.nix` with the admin account and
+`modules/00-system.nix` with hostname, state version and `ojuny.repoPath`;
+generator behavior is on `Setup script install` in `install` and `Flake module
+contract` in `core`.
 
-An `@option` comment must sit directly above an assignment in a plain attribute
-set or a `lib.mkIf` set. It cannot be inside `lib.mkMerge`, a list, `map`,
-`forEach` or `lib.optionalAttrs`. The repository options-coverage check enforces
-this. Keep `ci.hostName` equal to the installed hostname when Hydra URLs must
-match it.
+The `@option` annotation rules are on `Menu and option annotations` in
+`settings-menu`; the repository options-coverage check enforces them. Keep
+`ci.hostName` equal to the installed hostname when Hydra URLs must match it.
 
 ## CI identity
 
@@ -48,10 +45,10 @@ The CI identity page sets:
 - `ci.adminUser`: derived from `ojuny.primaryUser` when set, otherwise detected
   from the generated user page. It is the system and Hydra administrator name.
 
-The account page owns the username, UID, description, groups, password hash,
-SSH keys and shell. Root SSH login is disabled. `ci.git.username` is the only
-Git setting needed when you fork the Ojuny repositories under your own account
-or organization with the same names.
+The account page uses standard user account fields; account mechanics are on
+`Users and accounts` in `users`. `ci.git.username` is the only Git setting
+needed when you fork the Ojuny repositories under your own account or
+organization with the same names.
 
 ## Jobs page
 
@@ -111,8 +108,8 @@ The jobset names are `<target>-<repository>` for x86_64 and
 `aarch64-<target>-<repository>` for aarch64. Every target flake exposes
 `hydraJobs.<system>.full` for its own system only: x86_64 under `ci/<target>`
 and aarch64 under `ci/aarch64/<target>`. A target name is a jobset label and
-does not select a subset of jobs. Use `nix build .#packages.x86_64-linux.jobsets-json`
-and `python3 scripts/check-hydra-jobs.py result` to check the generated jobsets.
+does not select a subset of jobs. Validate generated jobsets as described on
+`CI server template` in `ci-server`.
 
 ## Builder page
 
@@ -122,7 +119,7 @@ The server runs one local `hydra-builder`. Settings:
 - `ci.builder.buildCores` default 0, giving each build all local cores.
 - `ci.builder.maxJobs` default 0, using dynamic PSI scheduling with an
   effectively uncapped local ceiling (internal value 65535). A positive value
-  sets the cap. The queue runner uses `DynamicWithMaxJobLimit`.
+  sets the cap.
 - `ci.builder.speedFactor` default 1.0.
 - `ci.builder.cpuPsiThreshold` default 75 percent and
   `ci.builder.memPsiThreshold` default 80 percent over a 10 second window.
@@ -142,21 +139,20 @@ in the server's `tokenPaths`. See `examples/remote-builders.nix`.
 ## Cache page
 
 `ci.cache.enable` defaults true and runs `nix-cache-discovery` on port 5055.
-Settings:
+CI settings:
 
 - `ci.cache.port` default 5055.
 - `ci.cache.openFirewall` default true; opens the cache port only to private,
   link-local and unique-local ranges and never to internet addresses.
-- `ci.cache.alwaysEnabled` default true so the cache stays `ready` under CPU or
-  IO pressure; explicit `ncd pause` and receive-only still apply.
+- `ci.cache.alwaysEnabled` default true.
 - `ci.cache.discovery.auto` default true; otherwise use
   `ci.cache.discovery.ranges`. Interval default 60 seconds.
 
-The cache serves its own store and discovers peers on the same network and
-port. It is an exclusive cache with priority 30 and fallback substituters
-`cache.nixos.org` and `nix-cache.duxlabs.dev`, with fallback signature
-verification. The network module does not open the cache port; only this page
-does. There is no project signing key; trust comes from LAN membership.
+The network module does not open the cache port; only this page does. In CI the
+cache runs exclusive with priority 30, fallback substituters `cache.nixos.org`
+and `nix-cache.duxlabs.dev`, fallback signature verification, and no project
+signing key. Option meanings, availability states, signing and security limits
+are on `nix-cache-discovery` in `nix-cache-discovery`.
 
 ## Storage page
 
@@ -165,12 +161,11 @@ owned by the `ojuny-ci` system user, created by `systemd.tmpfiles`. The server
 works on a single disk; the Nix store, PostgreSQL and Hydra stay on local block
 storage.
 
-`ci.storage.mounts` is a table of `path`, `device`, `fsType`, `options` and
-`enable`. Options are space-separated. It supports local data disks, GlusterFS,
-NFS and SMB/cifs. Examples in the repository cover GlusterFS, NFS and a second
-local disk on the artifacts path. Network filesystems need `_netdev`.
-Evaluation rejects network filesystems on `/nix`, `/var/lib/postgresql` and
-`/var/lib/hydra`.
+`ci.storage.mounts` is a table of extra mounts; generic mount fields, options
+and network filesystem rules are on `Storage and mounts` in `storage`. Examples
+in the repository cover GlusterFS, NFS and a second local disk on the artifacts
+path. Evaluation rejects network filesystems on `/nix`,
+`/var/lib/postgresql` and `/var/lib/hydra`.
 
 ## Network page
 
@@ -219,44 +214,30 @@ Generate a Hydra password hash with:
 nix shell nixpkgs#libargon2 -c argon2 ...
 ```
 
-The `ojuny-ci-jobsets.service` service runs after Hydra and PostgreSQL,
-creates or updates the Hydra administrator, ensures the `ojuny` project exists
-and applies the declarative jobset with `hydra-prepare-declarative-jobset`.
-The same service runs daily from `ojuny-ci-jobsets.timer`.
+The `ojuny-ci-jobsets` service applies the declarative jobset and refreshes it
+daily from `ojuny-ci-jobsets.timer`. Service behavior and troubleshooting are
+on `CI server operations` in `ci-server`.
 
 ## Web UI settings page
 
-`ci.webGui.enable` defaults true and runs `nix-web-gui`. Defaults:
-
-- `listenAddress` `0.0.0.0`, `port` 8787.
-- `allowRemote` true, `allowedGroups` `[ "wheel" ]`, `openFirewall` true.
-- `withOjunyWidgets` false, so the server does not draw desktop widgets.
-- `flakePath` defaults to `ojuny.repoPath` resolved under the admin home.
-- `startupPage` null.
-- `sessionTtlSeconds` 43200, `maxSessions` 16, `secureCookie` false.
-- `theme` `tokyo-night-storm`, used by Stylix and the web GUI.
-
+`ci.webGui.enable` defaults true and runs `nix-web-gui`. CI-specific defaults
+are `listenAddress = "0.0.0.0"`, `port = 8787`, `allowRemote = true`,
+`allowedGroups = [ "wheel" ]`, `openFirewall = true`, `withOjunyWidgets =
+false`, `theme = "tokyo-night-storm"` for Stylix and the web GUI, and
+`flakePath` resolved from `ojuny.repoPath` under the admin home.
 `environment.etc."nix-settings-gui/integration.json"` sets the rebuild command
-to `sudo ojuny rebuild`.
-
-For loopback-only access set `ci.webGui.listenAddress = "127.0.0.1"`,
-`ci.webGui.allowRemote = false` and `ci.webGui.openFirewall = false`, then use
-an SSH tunnel (`ssh -L 8787:127.0.0.1:8787 <user>@<host>`). If the GUI must
-cross an untrusted network, put TLS in front and set `secureCookie = true`.
+to `sudo ojuny rebuild`. Other option defaults, listener, session, cookie, theme
+and access-hardening behavior are on `nix-web-gui` in `nix-web-gui`.
 
 ## Remote management page
 
-The Remote management page configures `nix-connect`:
+The Remote management page configures `nix-connect`. Daemon behavior, pairing,
+discovery, rollback and security are on `nix-connect` in `nix-connect`. CI
+defaults:
 
-- `ci.nixConnect.enable` default true.
-- `ci.nixConnect.cli` default true, `ci.nixConnect.gui` default false.
+- `ci.nixConnect.enable` true; `cli` true; `gui` false.
 - `infoPort` 5060, `controlPort` 5061, `openFirewall` true (opens both on
   `ci.network.interface`).
-- `discovery.auto` true, `ranges` empty, `interval` 60, `timeout` 2,
-  `workers` 64.
-- `trustedNetworks` empty and `publicIpUrl` empty.
-- `magicRollback.enable` true, `mode` `automatic`, `automaticTimeout` 60,
-  `manualTimeout` 600.
 - `registration.repository` empty, `branch` `main`, `host` `ci`. Setup records
   the fork URL and current branch here.
 
@@ -275,23 +256,20 @@ imported by the default module list; use the Remote management page.
 - `ci.system.optimise` default true (automatic Nix store optimisation).
 - Root SSH login is disabled, the OpenSSH port is `ci.ssh.port`, and the QEMU
   guest agent is enabled on installed hosts and the Proxmox image.
-- Nix settings include flakes, the `cache.nixos.org` and
-  `nix-cache.duxlabs.dev` substituters, trusted users root and `ci.adminUser`,
-  and `max-jobs = "auto"` and `cores = 0` defaults.
+- Shared Nix daemon settings follow `Nix settings` in `core`; CI sets trusted
+  users root and `ci.adminUser`, adds `nix-cache.duxlabs.dev` alongside
+  `cache.nixos.org`, and defaults `max-jobs = "auto"` and `cores = 0`.
 
 ## Limits
 
 - Every GUI edit is a normal flake change; review it before deployment.
-- `@option` annotations do not work inside lists, `map`, `forEach`,
-  `lib.mkMerge` or `lib.optionalAttrs`; restructure the module.
-- The default transport is plain HTTP on a trusted LAN. Hydra and the web GUI
-  are not public services.
 - `ci.git.protocol` supports HTTPS only; SSH Git URLs are not implemented.
 - Extra repositories run on x86_64 only.
-- The aarch64 system requires `useCiTargets` and a bootstrap generation before
-  the VM closure can be built under emulation.
-- The cache is unsigned; do not route it over an untrusted network.
 - The unimported `ci.connect` page is not part of the default configuration.
+
+Template, tool and operational limits are on `CI server template` in
+`ci-server`, `nix-cache-discovery` in `nix-cache-discovery`, and `CI server
+operations` in `ci-server`.
 
 ## Sources
 

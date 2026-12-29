@@ -78,37 +78,17 @@ This does not cover a corrupted ojuny ESP. The UKI lives on the same ESP. If the
 
 ## Commands
 
-```console
-$ ojuny recovery status
-$ sudo ojuny recovery rebuild
-$ ojuny bootorder status
-$ sudo ojuny bootorder fix
-$ ojuny multiboot status
-```
-
-`ojuny recovery status` reads `/var/lib/ojuny/recovery.json` and prints the UKI path, signing state, generation and last build time. When the manifest is unreadable it reports that the recovery UKI is not enabled or has not been built yet. `sudo ojuny recovery rebuild` requires root and starts `ojuny-recovery.service`; the service still needs an EFI system and mounted ESP to build.
+`ojuny recovery status` reads `/var/lib/ojuny/recovery.json` and prints the UKI path, signing state, generation and last build time; when the manifest is unreadable it reports that the recovery UKI is not enabled or has not been built yet. `sudo ojuny recovery rebuild` requires root and starts `ojuny-recovery.service`, which still needs an EFI system and mounted ESP to build. The `Commands` page in the `cli` module lists the `recovery`, `bootorder`, and `multiboot` commands.
 
 ## Separate ojuny ESP
 
-The recovery path is designed for the separate-ESP layout:
-
-- Windows keeps its 200 MiB ESP, 16 MiB MSR, Windows partition and 750 MiB recovery partition.
-- A new 4 GiB ojuny ESP holds systemd-boot, rEFInd, the kernels, the initrds, the loader entries and the recovery UKI.
-- The boot menu keeps the 50 newest generations through `boot.loader.systemd-boot.configurationLimit` (set to 50 in the template configuration). Kernel and initrd files are deduplicated and unused files are removed when old entries are pruned.
-- The Windows ESP is not mounted and is not modified by ojuny.
-- Windows updates can rebuild the Windows ESP without removing the ojuny bootloader or the recovery UKI.
-- rEFInd is the "Other systems" route for the Windows ESP.
-- BitLocker Windows is started through the firmware `BootNext` entry.
-
-The installer creates the 4 GiB ojuny ESP automatically, whether the replaced partition is free space or an existing partition. It rejects using the Windows ESP as the ojuny boot partition. On UEFI, the installer also restores the boot order captured before install and inserts `Linux Boot Manager` above the first internal entry.
+The recovery UKI lives on the 4 GiB ojuny ESP alongside systemd-boot, rEFInd, kernels, initrds, and loader entries. The Windows ESP is not mounted or modified, so Windows updates can rebuild it without removing the ojuny bootloader or recovery UKI. The `Multiboot` page in the `multiboot` module covers the full Windows layout, rEFInd routing, and BitLocker startup path. The boot generation limit is on the `System configuration` page in the `core` module.
 
 ## Limits
 
 - The recovery UKI is x86_64 only, matching the template.
 - Secure Boot requires the UKI to be signed with a key enrolled in the firmware. Without Lanzaboote keys the script reports `not-required` and does not sign.
-- The UKI does not protect against a corrupted ojuny ESP. The UKI lives on the same ESP.
 - The firmware must be able to boot the ojuny ESP through its NVRAM entry or its boot-from-file menu.
-- The boot order service only orders the top two internal entries and leaves external entries in place. It needs EFI firmware, `efibootmgr`, and readable partition metadata.
 - No end-to-end recovery boot or boot-order repair has a recorded run in this manual.
 
 ## Sources

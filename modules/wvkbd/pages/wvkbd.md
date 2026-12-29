@@ -6,7 +6,7 @@
 
 `wvkbd` is a compact on-screen keyboard for wlroots Wayland compositors, written in C. The Ojuny fork keeps the upstream keyboard and adds reliable pointer and touch input and an Ojuny NixOS module. It types through the wlroots virtual-keyboard and input-method protocols and is themed from the Stylix palette when enabled through the template.
 
-This page covers layouts, command line options, signals, pointer and touch behavior, focus-based auto show and hide, the Ojuny module and template options, and limits.
+The page covers layouts, command line options, signals, pointer and touch, focus-based auto show and hide, the Ojuny module and template options, and limits.
 
 ## Layouts and build
 
@@ -20,7 +20,7 @@ make LAYOUT=yourlayout      # builds wvkbd-yourlayout
 
 A custom layout copies `config.mobintl.h`, `layout.mobintl.h` and `keymap.mobintl.h` (or the `deskintl` files) and edits them. Developer packages are cairo, pango, wayland-client and xkbcommon; scdoc generates the man page.
 
-The Ojuny flake builds the fork as package `wvkbd-ojuny` version `0.21-ojuny`, supporting `x86_64-linux` and `aarch64-linux`. It overrides the nixpkgs `wvkbd` package with this fork's source and no downstream patches. The installed binary is `wvkbd-mobintl`; the Ojuny module starts that binary. The flake also exposes `nixosModules.default` and a `trigger-script` check that evaluates the trigger service.
+The Ojuny flake builds the fork as package `wvkbd-ojuny` version `0.21-ojuny`, supporting `x86_64-linux` and `aarch64-linux`. It overrides the nixpkgs `wvkbd` package with this fork's source and no downstream patches. The installed binary is `wvkbd-mobintl`; the Ojuny module starts that binary. Other layouts and custom layout sets require building from the upstream Makefile and wiring the resulting binary. The flake also exposes `nixosModules.default` and a `trigger-script` check that evaluates the trigger service.
 
 ## Command line options
 
@@ -138,7 +138,7 @@ The Ojuny template imports this fork and maps the Accessibility page options to 
 - `triggerApps` and `triggerTitles`, default empty.
 - `maxWidth`, default 1200 in the template.
 - `tray`, default true; shows a StatusNotifierItem tray icon that toggles the keyboard on left click and opens a menu on right click.
-- `portraitHeight` 300, `landscapeHeight` 200, `rounding` 12 and `fontSize` 20.
+- `portraitHeight`, `landscapeHeight`, `rounding` and `fontSize` follow the module defaults.
 
 The template provides a keyboard shortcut, Super+Alt+O, that starts or toggles wvkbd and reports when the keyboard is disabled. The tray icon also toggles it. The settings toggle for auto-popup sets `OJUNY_OSK_AUTO` in the user manager and restarts the OSK service; the Nix option remains the default for the next login.
 
@@ -147,11 +147,7 @@ The template provides a keyboard shortcut, Super+Alt+O, that starts or toggles w
 ## Limits
 
 - Requires a wlroots-compatible Wayland compositor with layer shell and virtual keyboard support. It is not an X11 keyboard.
-- Automatic focus visibility requires `zwp_input_method_v2` from the compositor and `text-input-v3` from the client. Terminals and some GTK applications need the keybind, tray or trigger lists.
-- The Ojuny flake builds the `mobintl` layout only as `wvkbd-mobintl`. Other layouts and custom layout sets require building from the upstream Makefile and wiring the resulting binary.
 - The keyboard is deliberately a keyboard only. It has no haptic feedback, LED indicator or sound output; use `-o` or `-O` with an external tool if feedback is needed.
-- There is no long-press modifier; holding a key repeats it. Compose is used for variants and emoji.
-- Pointer and touch handling land after the layer surface is configured; input before configuration is ignored.
 - The Ojuny fork package is based on upstream 0.21 with patches removed and the fork source substituted. Upstream README still lists input-method protocol robustness as an area needing work.
 
 ## Sources

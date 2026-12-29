@@ -10,7 +10,7 @@ How the update checker compares the running system with a flake, how the daemon 
 
 In the mainline Ojuny template the tool is controlled from the **Updates** page. The **Tools** group has a **Simple Nix Update GUI** switch that sets `services.simple-nix-update-gui.enable`; the shipped value is `false`, so the daemon and tray do not run until the switch is enabled. Rebuild with `sudo ojuny rebuild`.
 
-The template sets `services.simple-nix-update-gui.flakeUri` from the host module (the setup flow writes a `git+https://github.com/OWNER/REPO?dir=HOST` default) and lets the **Flake URI override** and **Clone path override** fields override it when non-empty. The **Updates** page also exposes the check interval, notification switch, nix-output-monitor switch, and tray autostart switch. The **System configuration** page has an advanced **Binaries** group with **Update GUI** and **Update GUI release tag** controls for `auto`, `source`, `latest`, or `tag`.
+The template sets `services.simple-nix-update-gui.flakeUri` from the host module (the setup flow writes a `git+https://github.com/OWNER/REPO?dir=HOST` default) and lets the **Flake URI override** and **Clone path override** fields override it when non-empty. The **Updates** page also exposes the check interval, notification, nix-output-monitor and tray autostart switches described under options. The **System configuration** page has an advanced **Binaries** group with **Update GUI** and **Update GUI release tag** controls for `auto`, `source`, `latest`, or `tag`.
 
 The flake input is `simple-nix-update-gui`; the module is `inputs.simple-nix-update-gui.nixosModules.default`. Enabling it installs the GUI, `nix-output-monitor`, a desktop launcher entry, `/etc/simple-nix-update-gui/settings.env`, two systemd user services (`simple-nix-update-gui-daemon` and, when `trayAutostart` is on, `simple-nix-update-gui-tray`), and a polkit rule. For temporary GUI execution from the flake:
 
@@ -46,7 +46,7 @@ The daemon runs a check at startup and then on its interval. A check:
 
 1. Reads the active system target from `/run/current-system` (falling back to the resolved `/nix/var/nix/profiles/system` link).
 2. Evaluates `<flakeUri>#nixosConfigurations.<systemName>.config.system.build.toplevel` with `nix eval --no-write-lock-file --option tarball-ttl 0 --raw`, with a 300 second ceiling.
-3. Compares the two store paths. A difference means `has_update`; package versions are never read.
+3. Compares the two store paths. A difference means `has_update`.
 
 The exposed D-Bus methods are `CheckForUpdates`, `GetState`, `GetProgress`, and `IsRebootNeeded`; `CheckProgress` is a signal carrying evaluation stderr lines. State is JSON with `has_update`, `current_system`, `remote_system`, `last_error`, `last_check`, `flake_uri`, `system_name`, and `checking`. Only one check runs at a time. The daemon sends no desktop notifications because it has no session tray context.
 
@@ -58,7 +58,7 @@ The window has these actions:
 
 - **Check now** asks the daemon to start a check.
 - Three rebuild buttons become available when an update is available: `build` (test rebuild only), `boot` (switch at next reboot), and `switch` (switch now).
-- **Clean nix store** asks for confirmation, then runs `nix-collect-garbage --delete-older-than 30d`, `nix-collect-garbage`, and a switch rebuild in sequence. This permanently deletes generations older than 30 days before rebuilding.
+- **Clean nix store** asks for confirmation, then runs `nix-collect-garbage --delete-older-than 30d`, `nix-collect-garbage`, and a switch rebuild in sequence.
 - Notifications: when `autoNotify` is on, the GUI sends one notification on each false-to-true update transition, including the first sighting after startup.
 - Tray: with `--tray` the GUI starts hidden, publishes a StatusNotifierItem icon with Open, Check now, and Quit, and closing the window hides it instead of exiting. Without `--tray`, closing the window exits.
 
@@ -70,7 +70,7 @@ If the daemon is unavailable, the GUI shows an unavailable banner and says it is
 
 ## Security notes
 
-The daemon runs as the logged-in user on the session bus, not as root. That matches the module and `docs/configuration.md`; the README's root system-bus description is older. The daemon evaluates the configured flake and may fetch its inputs. Rebuilds run as the user for `build` and through `sudo` in the terminal for `boot` and `switch`, so the terminal password prompt is the elevation boundary. The **Clean nix store** action is destructive and deletes old generations before switching.
+The daemon evaluates the configured flake and may fetch its inputs. The terminal password prompt is the elevation boundary for privileged rebuilds; rebuild actions are described under What the GUI does.
 
 The NixOS module also adds a polkit rule that lets members of the `wheel` group reboot and power off without a password prompt (`org.freedesktop.login1.reboot`, `reboot-multiple-sessions`, `power-off`, and `power-off-multiple-sessions`). Installing the module therefore changes power-operation authentication as well as update UI behavior.
 
@@ -78,12 +78,10 @@ The flake URI, clone path, branch name, and system name are interpolated into sh
 
 ## Limits
 
-- The tool compares system derivation store paths only. It does not list package versions, inspect individual package updates, or report what changed between generations.
-- Checks depend on a successful flake evaluation and network or cache access for the configured URI; evaluation is capped at 300 seconds. Errors are stored in `last_error` and shown in the GUI.
-- The module runs the daemon as a user service. It does not run before the user logs in or as root, so checks do not continue when no user session exists. The daemon and tray are separate user units; the tray unit needs a StatusNotifierItem host in the desktop session.
-- The GUI does not perform its own check when the daemon is unreachable. Rebuild buttons require an available update from the daemon. The README statement that the daemon runs as root on the system bus is outdated relative to the module and docs.
-- A logical update comparison does not guarantee a successful build or boot. Rebuilds are launched in the embedded terminal without a rollback step. The clean-store action deletes generations older than 30 days and is not undoable.
-- The module's polkit rule allows passwordless reboot and power-off for the `wheel` group.
+- The tool compares system derivation store paths only and never reads package versions, so it does not list individual package updates or report what changed between generations.
+- Checks depend on a successful flake evaluation and network or cache access for the configured URI. Errors are stored in `last_error` and shown in the GUI.
+- Checks do not run before the user logs in or as root, so they do not continue when no user session exists. The tray unit needs a StatusNotifierItem host in the desktop session.
+- A logical update comparison does not guarantee a successful build or boot. Rebuilds are launched in the embedded terminal without a rollback step. The clean-store action permanently deletes generations older than 30 days and is destructive and not undoable.
 
 ## Sources
 

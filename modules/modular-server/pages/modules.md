@@ -4,25 +4,25 @@
 
 ## What this covers
 
-How `ojuny-modular-server` discovers server-modules repositories, enables a
-repository, installs and removes service pages, resolves dependencies, handles
-duplicate IDs and updates, and checks page provenance. The author-facing
-contract is in the `ojuny-server-modules` repository.
+The operator workflow for `ojuny-modular-server`: discovering and enabling
+server-modules repositories, installing and removing service pages, duplicate
+policy, orphaned pages, and update, check and reinstall flow. The author-facing
+repository contract, metadata, page template, factories, dependencies,
+meta-module and reusable rules, provenance, path safety and reference catalogue
+are on `Server modules repository` in `server-modules`.
 
 ## Repository discovery
 
-A server-modules repository is a flake input that exposes
-`serverModules.repository.<name>`. The base imports the
-`serverModulesEngine` flake-parts module from `ojuny-server-modules`, which
-iterates every flake input and registers each repository output it finds. An
-input without `serverModules.repository` is ignored.
+Server-modules repositories are flake inputs. The input is the trust boundary
+and the registration mechanism; there is no arbitrary URL field or separate
+repository URL list. The author-facing repository output and engine contract
+are on `Server modules repository` in `server-modules`.
 
 The default input is `github:ojuny-project/ojuny-server-modules`. Its
 repository is enabled on the Server modules page. Additional repositories
 default to disabled.
 
-The flake input is the trust boundary and the registration mechanism. To add a
-repository:
+To add a repository:
 
 1. Add the flake input to `flake.nix` or use the Flake Inputs page.
 2. Run `nix flake lock`.
@@ -30,8 +30,7 @@ repository:
 4. Enable the repository on the Server modules page unless it should stay
    inactive.
 
-There is no arbitrary URL field and no separate repository URL list. The
-engine compares the declared repository URL with the locked URL from
+The engine compares the declared repository URL with the locked URL from
 `flake.lock`, records both, and warns on a mismatch. The manifest is generated
 from locked inputs at build time.
 
@@ -68,10 +67,9 @@ continue to evaluate; `server-modules check` reports them.
 
 ## Installing a page
 
-Installing a module writes only a thin page under
-`modules/server/<name>.nix` and stages it with `git add`. The backend and
-factory stay in the module repository and are imported from the locked input.
-Installation does not enable the service and does not rebuild the system.
+Installing a module writes the page under `modules/server/` and stages it with
+`git add`. Installation does not enable the service and does not rebuild the
+system.
 
 After installing:
 
@@ -84,42 +82,22 @@ The CLI equivalent is:
 server-modules install <repo>:<id>
 ```
 
-The install flow resolves the repository, module, dependency graph and required
-repositories, validates the input and lock, shows the source revision, backend
-version, files to be written and overwrite status, renders the page and stages
-it. `--yes` skips confirmation. A meta-module install behaves as `ensure`.
+The install flow validates the input and lock, renders the page and stages it.
+`--yes` skips confirmation. A meta-module install behaves as `ensure`. Page
+template, provenance, module naming and default-off page shape are on `Server
+modules repository` in `server-modules`.
 
-The generated page has a provenance header:
+## Dependencies and meta-modules
 
-```text
-# @server-module repo=<repo> input=<input> id=<id> rev=<rev> backendVersion=<n>
-```
-
-The page module name is `server-<name>`, and the page imports the factory from
-the locked input. The service defaults to off.
-
-## Dependencies, meta-modules and reusable modules
-
-A dependency is a local module ID or `<repo>:<id>`. Missing dependency pages
-are installed before the requested page, in dependency order. A dependency
-that is not in the resolved catalogue is an error. A dependency cycle is an
-error. `requiresRepositories` names repositories that must be present and
-locked; a dependency does not install a repository.
-
-A meta-module has no page of its own. It bundles members. `ensure` installs
-every missing member page and missing dependencies:
+Installing a page also installs missing dependencies. For a meta-module, use:
 
 ```console
 server-modules ensure <repo>:<meta-id>
 ```
 
-`reinstall` and `remove` are refused for a meta-module; operate on member pages
-individually.
-
-A reusable module takes an instance name and gets its own page, flake module,
-option namespace and service registry entry. The default name is
-`<id>_<instance>`, or `<repo>_<id>_<instance>` under prefix mode. The instance
-name must match `[a-z][a-z0-9_]*`.
+Member pages are then handled individually. Dependency, repository, meta-module
+and reusable instance rules are on `Server modules repository` in
+`server-modules`.
 
 ## Duplicate IDs and priority
 
@@ -127,10 +105,9 @@ name must match `[a-z][a-z0-9_]*`.
 `prio` wins. Equal priority on a duplicate is an error. Disabled repositories
 do not participate.
 
-`duplicatePolicy = "prefix"` renames only colliding IDs to `<repo>_<id>` and
-prefixes their option path root to match. Repository name hyphens become
-underscores in the option-path prefix. Unique IDs keep their names. Reusable
-instances become `<repo>_<id>_<instance>`.
+`duplicatePolicy = "prefix"` renames only colliding IDs; unique IDs keep their
+names. Prefix naming rules are on `Server modules repository` in
+`server-modules`.
 
 Installed pages are authoritative. Changing priority or the policy never
 rewrites a page. `server-modules check` reports a page whose source is no
@@ -182,45 +159,33 @@ run `nix flake lock` and rebuild. Silent deletion does not happen.
 
 The `server-modules` CLI reads the build-time manifest, renders pages, installs
 and removes them, and reports drift. It runs as the user who owns the flake,
-not as root. It writes only under `modules/server/`, rejects path traversal,
-symlinks and unsafe paths, and stages additions and removals with Git without
-committing.
+not as root. Path-safety and exit-code details are on `Server modules
+repository` in `server-modules`.
 
 Commands are `list`, `show`, `render`, `install`, `ensure`, `reinstall`,
 `remove`, `check` and `new`. The CLI accepts `--flake`, `--manifest`, `--json`,
-`--yes` and `--version`. Exit codes are documented in the module repository:
-0 success, 2 usage, 3 validation, 4 conflict, 5 missing dependency or required
-repository, 6 unsafe path, 7 Git failure, 8 not installed, 9 stale page needing
-reinstall, 10 manifest missing or unreadable.
+`--yes` and `--version`.
 
 ## Security and review
 
 The page and backend evaluate with full configuration privileges. A module can
-set any NixOS option, add packages and enable services. The preview never
-executes module code; installing a page does not enable it or rebuild. Review
-the page and source repository before installing. The install confirmation
-shows source repository, locked revision, module ID, backend version,
-dependencies, required repositories, exact files and overwrite status.
+set any NixOS option, add packages and enable services. Review the page and
+source repository before installing. The install confirmation shows source
+repository, locked revision, module ID, backend version, dependencies, required
+repositories, exact files and overwrite status.
 
 Secrets must not appear in page templates. A backend that needs a secret uses an
 environment file, a systemd `EnvironmentFile` or a generated secret service.
 The `ojuny-server` helper manages generated passwords under `/var/lib/ojuny`
 and refuses password commands as a non-root user except through its own `sudo`
-path. The base does not add the primary user to the `docker` group.
+path.
 
 ## Limits
 
-- No repository clone cache; the catalogue reads locked store paths.
-- No arbitrary module URL entry; the flake input is the registration.
-- No signature verification.
 - No module code execution during preview.
-- No backend copy into the base repository.
-- No automatic page rewrite after a priority or policy change.
-- No dependency installation of a new repository; use `requiresRepositories`.
-- No backup integration; the base registry has no `backup` field.
-- No Docker settings page dependency; a module declares its own containers.
-- The base module page currently installs from the canonical repository by
-  default; additional repositories must be enabled explicitly.
+
+Signing and trust limits, plus dependency, path-safety and CLI limits, are on
+`Server modules repository` in `server-modules`.
 
 ## Sources
 

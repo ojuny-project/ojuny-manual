@@ -1,6 +1,6 @@
 # Graphics
 
-> Status: implemented in the template modules and CLI; the hardware matrix is a support contract, not a test report. No live GPU session is recorded for this manual page.
+> Status: implemented in the template modules and CLI. No live GPU session is recorded for this manual page.
 
 ## What this covers
 
@@ -43,6 +43,8 @@ The **NVIDIA driver branch** dropdown (`ojuny.gpuNvidia.branch`) appears for `nv
 
 When a proprietary branch is selected, the backend sets the NVIDIA package, disables `nvidiaSettings`, enables modesetting, and for `production` or `latest` allows the **NVIDIA open kernel modules** switch (`ojuny.gpuNvidia.open`) for Turing and newer. The open-module switch is ignored for legacy branches and Nouveau. Other NVIDIA drivers are not offered by the page.
 
+Legacy 470 and 390 lack GBM and cannot run Mango; use Nouveau or a separate X11 session for those cards. Nouveau covers Kepler and newer. Maxwell, Pascal, and Volta have limited reclocking, with Maxwell 1 as the best case; Kepler uses Vulkan 1.2. Fermi and older have OpenGL only and no usable Vulkan for modern Proton.
+
 ## Hybrid graphics and offload
 
 The Hybrid group sets the bus IDs for Intel, AMD, NVIDIA, and the discrete GPU. Defaults are `PCI:0:2:0` for Intel, `PCI:5:0:0` for AMD and discrete, and `PCI:1:0:0` for NVIDIA.
@@ -63,10 +65,10 @@ For proprietary NVIDIA hybrids, the wrapper exports `__NV_PRIME_RENDER_OFFLOAD=1
 **Compute accelerator** (`ojuny.gpuCompute`) defaults to `none` and offers `amd-instinct`, `nvidia-datacenter`, and `intel-datacenter`. The selector never changes the display GPU driver.
 
 - `amd-instinct` installs ROCm libraries and tools (`clr`, `rocblas`, `hipblas`, `rocminfo`, `rocm-smi`) and creates the `render` and `video` groups. Add the user on the Users page.
-- `nvidia-datacenter` installs the CUDA toolkit and cuDNN. It requires a display GPU that is not using an NVIDIA display driver; selecting it with an NVIDIA display target fails an assertion.
+- `nvidia-datacenter` installs the CUDA toolkit and cuDNN. Selecting it with an NVIDIA display target fails an assertion.
 - `intel-datacenter` installs Intel compute-runtime, Level Zero, oneAPI Toolkit, and clinfo.
 
-Datacenter GPUs are compute targets, not display targets.
+Datacenter GPUs are compute targets, not display targets; `nvidia-datacenter` requires a display GPU that is not using an NVIDIA display driver.
 
 ## Acceleration, firmware, and microcode
 
@@ -102,22 +104,7 @@ The Console template's settings surface is `nix-web-gui`; there is no separate d
 
 ## Runtime display commands
 
-`ojuny display` wraps Dux Modular Shell's display and brightness helpers:
-
-```sh
-ojuny display list
-ojuny display current
-ojuny display brightness get
-ojuny display brightness set 60
-ojuny display brightness up
-ojuny display brightness down
-```
-
-`list` and `current` print outputs from `dms randr`. Brightness uses the first backlight device reported by `dms brightness list`; `up` and `down` change it by 5 and clamp to 0 to 100. These commands need a running Mango and Dux Modular Shell session and change only the running session. Persistent display, monitor, and GPU settings belong in the flake and require:
-
-```sh
-sudo ojuny rebuild
-```
+`ojuny display` wraps Dux Modular Shell's display and brightness helpers; the `Commands` page in the `cli` module lists its subcommands. `list` and `current` print outputs from `dms randr`. Brightness uses the first backlight device reported by `dms brightness list`; `up` and `down` change it by 5 and clamp to 0 to 100. These commands need a running Mango and Dux Modular Shell session and change only the running session. Persistent display, monitor, and GPU settings belong in the flake and take effect after a rebuild; see the `Build and rebuild` page in the `cli` module.
 
 ## Supported hardware contract
 
@@ -125,18 +112,12 @@ The hardware matrix is the support contract for the Graphics page, not a test re
 
 - **Intel:** Broadwell through Core Ultra Series 2 use the Intel path; Haswell and older need Legacy Intel configuration; pre-Haswell is display only. Xeon and Pentium lines follow the iGPU or discrete GPU rule in the matrix.
 - **AMD:** GCN 3.0 and newer, Ryzen Vega and RDNA use `amd`; GCN 1.0 and 2.0 use `amd` with GCN support; pre-GCN uses the legacy path. AMD FX and Phenom are CPU only with a supported discrete GPU.
-- **NVIDIA:** consumer and professional cards use the selected branch. Turing and newer support production or latest. Maxwell, Pascal, and Volta use legacy 580. Kepler and newer can use Nouveau; Fermi and older have Nouveau OpenGL only.
-- **Software rendering:** `none` is for a VM or no usable GPU; it is not a gaming path.
+- **NVIDIA:** consumer and professional cards use the selected branch; see NVIDIA branches for branch choices, legacy limits and Nouveau coverage.
+- **Software rendering:** `none` is for a VM or no usable GPU; it is not a gaming path. It needs a KMS-capable display driver, and a software-rendered Mango compositor cannot composite a GPU-accelerated Xwayland game window.
 
 ## Limits
 
-- NVIDIA 470 and 390 lack GBM and cannot run Mango. Use Nouveau or a separate X11 session for those cards.
-- Nouveau covers Kepler and newer. Maxwell, Pascal, and Volta have limited reclocking, with Maxwell 1 as the best case; Kepler uses Vulkan 1.2. Fermi and older have OpenGL only and no usable Vulkan for modern Proton.
-- Datacenter GPUs are compute targets only. `nvidia-datacenter` cannot share the display with an NVIDIA display driver.
-- Software rendering needs a KMS-capable display driver. A software-rendered Mango compositor cannot composite a GPU-accelerated Xwayland game window.
-- A hardware profile that owns the GPU settings overrides the manual Graphics controls. The hardware matrix is a support contract, not a record that each row was tested on Ojuny.
 - Console HDR, VRR, scaling, tone mapping, sharpness, and orientation only pass Gamescope flags; they cannot make unsupported GPU, kernel, Mesa, or display combinations work. Console display options and the session are not hardware-tested.
-- Runtime brightness, effects, and animation changes are not configuration and may be discarded by a reload or rebuild.
 - No GPU vendor path, hotplug event, or gaming session is recorded as tested for this manual page.
 
 ## Sources

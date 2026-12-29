@@ -4,9 +4,9 @@
 
 ## What this covers
 
-Ojuny can be installed through several routes. They share one template module contract and one configuration location, but start from different media and handle disk setup differently. This page lists the routes, the common template contract, and the rules for temporary tools and rebuilds.
+Ojuny can be installed through several routes. They share one template module contract and one configuration location, but start from different media and handle disk setup differently. This page lists the routes, the shared install rules, temporary tool guidance and draft installers.
 
-Installation always goes through an Ojuny template. The installer prepares a clone of the template, writes the machine-specific modules into it, installs the system, and leaves the flake in the user's home directory as a git repository.
+Installation always goes through an Ojuny template. The installer prepares a clone of the template, writes the machine-specific modules into it, installs the system, and leaves the flake in the user's home directory as a git repository. Generated modules, fallback paths, preparation applications and `ojuny.repoPath` are defined by the flake contract; see the `Flake module contract` page in the `core` module. Rebuild command semantics are on the `Build and rebuild` page in the `cli` module.
 
 ## Route map
 
@@ -22,36 +22,23 @@ Installation always goes through an Ojuny template. The installer prepares a clo
 
 Detailed pages cover the [attended ISO](attended-iso.md), [unattended ISO](unattended-iso.md), [minimal installer](minimal-installer.md), [offline and discovery images](offline-and-discovery.md), [setup script](setup-script.md), and [nix-connect](nix-connect.md).
 
-## Common template contract
+## Shared install rules
 
-Install tools find generated content by the flake module it declares, not by a fixed directory path. A fork may keep the desktop layout, flatten the tree, or use another layout, as long as the module names and collection match.
+- EFI installs use systemd-boot and BIOS installs use GRUB. BIOS is available only on `x86_64-linux`; `aarch64-linux` images are UEFI-only.
+- The attended, unattended and minimal installers do not configure Wi-Fi. Use a wired connection for online and discovery installs, or join wireless after first boot.
+- Offline image coverage, network boundaries and size thresholds are on the `Offline and discovery images` page in the `install` module.
+- Secure Boot is not enabled by the installers. It is an optional post-install step on UEFI systems that already boot with systemd-boot.
+- Candidate target disks are whole internal disks. Unless a route states a replacement, target selection rejects removable or USB disks, read-only disks, disks smaller than 8 GiB, the live medium, and mounted disks or disks with mounted partitions.
+- Installer swap is optional and separate from root LUKS, and is not encrypted by the installers. Route pages list the available swap choices or flags.
+- Windows dual-boot, NTFS shrinking and ESP layout are on the `Multiboot` page in the `multiboot` module.
 
-| Generated content | Module name | Fallback path when the module does not exist |
-| --- | --- | --- |
-| System settings | `flake.modules.nixos.system-configuration` | `modules/00-configuration.nix` |
-| User account | `flake.modules.nixos.users` | `modules/00-user.nix` |
-| Host imports | `flake.modules.nixos.host-imports` | `modules/00-imports.nix` |
-| Hardware | `flake.modules.nixos.system-hardware` | `modules/00-hardware.nix` |
-| Bootloader | `flake.modules.nixos.system-bootloader` | Same file as hardware |
-| Hardware quirks | `flake.modules.nixos.system-hardware-quirks` | `modules/backend/00-hardware-quirks.nix` |
-| Host registration | `flake.nixosConfigurations.<host>` | `modules/00-host.nix` |
-| Facter report | No module | `modules/facter.json` |
-| Multiboot switch | `ojuny.multiboot.enable` | Feature stays off |
-| Live image base | `flake.modules.nixos.liveimg-base` | None; required by `ojuny-liveimg` |
+### Second home drive and LUKS
 
-When a module exists, the tool rewrites that file and keeps its name and location. When it does not exist, the tool writes the fallback path under `modules/`. Generated files that the tool writes carry the expected shape; hand-written template pages are not edited. A generated users module carries the `@menu` and `@option` header that the settings GUI expects, while the generated hardware module has no menu header.
-
-Templates can also expose preparation applications. Installers use an application when present and fall back to their own bundled preparation when absent, provided the ISO was built with the matching template shape. Omni-compatibility is not guaranteed across templates of different shapes.
-
-| Application | Purpose |
-| --- | --- |
-| `prepare-repo` | Prepare a clone in place or copy a template into an empty root: write user, host, configuration and imports. Accepts `--root`, `--username`, `--fullname`, `--hashed-password`, `--shell`, `--hostname`, `--state-version`, `--clone-relative`, `--timezone`, `--locale`, `--keymap`, `--force` and `--non-interactive`. |
-| `regenerate-hardware` | Write the hardware and bootloader modules and the facter report for the target. Accepts `--root`, `--target-root`, `--firmware`, `--boot-device` and `--extra-boot-config`. |
-| `ojuny-bootorder` | Save, restore or install the firmware boot order (optional). |
-
-nix-connect treats a flake as an Ojuny template only when both `prepare-repo` and `regenerate-hardware` are present. `ojuny-bootorder` is optional.
-
-`ojuny.repoPath` is the single source of truth for the installed flake location. It defaults to `repos/nix-flake` under the primary user's home, and the running system projects it to `/etc/ojuny/flake-path`. Installers copy the prepared tree to `/home/<user>/repos/nix-flake` unless the template or settings select another clone-relative path.
+- The optional `/home` drive has three modes: `none` keeps `/home` on root and is the default; `reformat` destroys one whole disk, writes one GPT partition and formats it as ext4, btrfs, xfs or f2fs; `existing` mounts an ext4, btrfs, xfs or f2fs partition without formatting, or opens an existing LUKS partition. There is no home RAID, LVM, ZFS or multi-device btrfs. vfat, NTFS and other filesystems without POSIX ownership are rejected.
+- LUKS2 is optional for root and for a reformatted home drive. A reformatted home with plain root requires a home passphrase; with encrypted root it reuses the root passphrase. An existing LUKS home uses its own passphrase, or the root passphrase when root is encrypted and the home passphrase is omitted. If the two passphrases differ, the existing home passphrase opens the partition and the root passphrase is added as a second key through a temporary mode-0600 file that is deleted immediately.
+- The boot passphrase is prompted by initrd and no persistent home key file is written. On `x86_64-linux` BIOS with encrypted root, GRUB uses `/boot/crypto_keyfile.bin` (512 bytes, mode `0600`) on the unencrypted ESP.
+- The target disk, live medium, mounted devices, removable or USB media, the ESP and unsupported filesystems are refused for the home drive; each route also applies its own filters.
+- The home drive is mounted before hardware generation, so the generated hardware module records `fileSystems."/home"`. An empty filesystem gets `/home/<user>` created. The primary user directory is normalized to mode `0700` and owner `1000:100`; a single existing differently named top-level directory is renamed, and multiple top-level directories with no matching user stop with a named error.
 
 ## Temporary tools and rebuilds
 
@@ -70,16 +57,7 @@ sudo ojuny rebuild boot     # build and make the new generation the boot default
 sudo ojuny rebuild          # build and switch the running system now
 ```
 
-`ojuny rebuild` is the switch action. It resolves the flake path from `--flake`, `OJUNY_FLAKE`, `~/.config/nix-settings-gui/config.json`, or the current Git root. `sudo ojuny rebuild boot` is the boot-mode equivalent of the rebuild the template setup app offers; use it when the running session should stay untouched until the next boot.
-
-## What the installers share
-
-- EFI installs use systemd-boot and BIOS installs use GRUB. BIOS is available only on `x86_64-linux`; `aarch64-linux` images are UEFI-only.
-- The attended and unattended installers both offer an optional second drive for `/home`, either reformatted with one GPT partition or reused as an existing ext4, btrfs, xfs or f2fs partition. LUKS2 is optional for a reformatted home drive and supported for an existing LUKS home.
-- The minimal installer uses the same home-drive modes, creates its own 4 GiB ESP, and supports LUKS2 for root and for the optional home drive.
-- None of the unattended or minimal routes configures Wi-Fi. Use a wired connection for online and discovery installs, or join wireless after first boot.
-- Offline images cover the default full system. Unusual hardware modules, out-of-tree drivers, optional patches and custom template paths absent from the live store can still need network or a cache.
-- Secure Boot is not enabled by the installers. It is an optional post-install step on UEFI systems that already boot with systemd-boot.
+See the `Build and rebuild` page in the `cli` module for command semantics, flake resolution and rebuild modes.
 
 ## Draft product installers
 

@@ -1,6 +1,6 @@
 # Secure Boot
 
-> Status: unverified in this manual. Secure Boot is an optional, manual, best-effort post-install flow for UEFI systems that already boot with systemd-boot. The installers do not enable it, and no end-to-end enrollment has a recorded run in the template documentation.
+> Status: unverified in this manual. Secure Boot is an optional, manual, best-effort post-install flow.
 
 ## What this covers
 
@@ -31,8 +31,6 @@ Current Boot Loader:
 
 If the machine booted in BIOS mode or uses GRUB, stop. The template asserts against enabling Secure Boot on a GRUB install through `boot.lanzaboote.enable` and the GRUB option. The module also forces both the systemd-boot and GRUB loader options off when Lanzaboote is enabled.
 
-Enrolling keys changes PCR measurements. Windows may demand the BitLocker recovery key on the next boot, so keep that key available outside the machine being changed.
-
 ## Template configuration
 
 The template already imports Lanzaboote and exposes the controls on the Secure Boot page. The relevant defaults in `modules/07-system/00-secureboot.nix` are:
@@ -43,7 +41,7 @@ boot.lanzaboote.pkiBundle = "/var/lib/sbctl";
 environment.systemPackages = [ pkgs.sbctl ];
 ```
 
-The same file holds the two boot-entry switches described in the Multiboot and Recovery modules: `ojuny.multiboot.enable` (off by default) and `ojuny.recovery.enable` (on by default). The Console template carries the same Secure Boot page and backend.
+The same file holds the Multiboot and Recovery switches; see the `Multiboot` page in the `multiboot` module and the `Recovery` page in the `recovery` module. The Console template carries the same Secure Boot page and backend.
 
 When Lanzaboote is off, a cleanup service runs at boot on EFI systems and removes stale Lanzaboote payloads from the boot mount: `EFI/Linux/nixos-generation-*.efi`, `EFI/nixos/kernel-*.efi` and `EFI/nixos/initrd-*.efi`. It only runs when the boot mount point is mounted.
 
@@ -117,7 +115,7 @@ With vendor keys from microsoft...✓
 Enrolled keys to the EFI variables!
 ```
 
-The Ojuny CLI wrapper `sudo ojuny secureboot enroll` runs plain `sbctl enroll-keys` without vendor flags. Use `sbctl` directly when you need `--microsoft` or firmware built-in keys.
+Use `sbctl` directly when you need `--microsoft` or firmware built-in keys; the CLI wrapper uses no vendor flags.
 
 On Framework laptops, add `--firmware-builtin` so the keys pre-provisioned by the firmware stay enrolled. Vendor firmware updates need them:
 
@@ -163,35 +161,15 @@ Key creation and enrollment run in the configured terminal. Enrollment writes a 
 
 ## CLI commands
 
-`ojuny secureboot` wraps `sbctl`. Mutating commands require root.
+`ojuny secureboot` wraps `sbctl`; the `Commands` page in the `cli` module lists its subcommands. Mutating commands require root. `ojuny secureboot list` retries without landlock if a database entry points at a missing path.
 
-| Command | Behavior |
-| --- | --- |
-| `ojuny secureboot status` | Runs `sbctl status`. |
-| `ojuny secureboot verify` | Runs `sbctl verify`. |
-| `sudo ojuny secureboot list` | Lists enrolled files through `sbctl list-files`; retries without landlock if a database entry points at a missing path. |
-| `sudo ojuny secureboot sign <file>` | Signs one file with `sbctl sign`. |
-| `sudo ojuny secureboot sign-all` | Runs `sbctl sign-all`. |
-| `sudo ojuny secureboot bundle` | Runs `sbctl bundle`. |
-| `sudo ojuny secureboot enroll` | Runs `sbctl enroll-keys` with no vendor flags. |
-| `sudo ojuny secureboot create-keys` | Runs `sbctl create-keys`. |
-| `sudo ojuny secureboot reset` | Confirms, then runs `sbctl reset`. |
-
-## Interaction with multiboot and recovery
-
-The optional Multiboot rEFInd helper is chainloaded by systemd-boot; it does not replace systemd-boot or Lanzaboote. Under Secure Boot the helper must be signed with the same `sbctl` keys. If Lanzaboote measured boot is enabled, adding the helper changes the PCR 4 measurements and the pcrlock policy must be re-enrolled.
-
-The optional recovery UKI is also signed with the same `sbctl` keys when the bundle exists. It is a direct firmware boot path that does not depend on systemd-boot or rEFInd, and it is x86_64 only.
-
-The helper can start Windows because Windows Boot Manager is Microsoft signed when the Microsoft keys are enrolled. Another Linux distribution can only start when its boot loader is signed by a key the firmware trusts.
+Signing of the optional rEFInd helper and recovery UKI uses the same keys; see the `Multiboot` page in the `multiboot` module and the `Recovery` page in the `recovery` module.
 
 ## Limits
 
-- The flow is UEFI and systemd-boot only. BIOS installs with GRUB are unsupported.
-- The firmware must expose Setup Mode. Some firmware cannot.
 - The installers produce an unsigned system. There is no installer key enrollment, installer option, signing infrastructure or key server.
 - The flow is best-effort and provides no automatic rollback. A wrong key or firmware setup can leave the machine unbootable.
-- Enrolling keys can invalidate BitLocker measurements. Keep the recovery key available.
+- Enrolling keys changes PCR measurements and can invalidate BitLocker measurements. Windows may demand the BitLocker recovery key on the next boot, so keep that key available.
 - Secure Boot does not make Ojuny a security-focused distribution and does not guarantee that a modified system stays secure.
 - The GUI card behavior is described from the template documentation; no full enrollment or repair session has a recorded run here.
 

@@ -23,6 +23,8 @@ The Backup page controls:
 When enabled, each enabled target becomes a `services.restic.backups` entry
 with `initialize = true`, a `backupPrepareCommand` and prune options. The unit
 runs as a systemd service with access to `util-linux` and `openssl` in its path.
+Media services add the media library root to excludes and include the media
+config root.
 
 ### Targets
 
@@ -111,21 +113,10 @@ adds the media root to excludes.
 
 ## Secrets
 
-Generated per-service secrets live under `/var/lib/ojuny` with restrictive
-permissions:
-
-- Nextcloud: `/var/lib/ojuny/nextcloud/admin.env`; read with
-  `ojuny-server password get nextcloud`; change in the Nextcloud UI.
-- Pi-hole: `/var/lib/ojuny/pihole/pihole.env`; read with
-  `ojuny-pihole-password` or `ojuny-server password get pihole`; rotate with
-  `ojuny-pihole-rotate-password` or `ojuny-server password rotate pihole`.
-- Restic target passwords: generated files configured per target row.
-- Client REST htpasswd: supplied by you through `htpasswdFile`.
-
-`ojuny-server password list` shows the managed service files. `get` reads a
-value (using `sudo` when needed); `set` and `rotate` run through `sudo`,
-update the file atomically and restart the associated unit where one exists.
-`set` and `rotate` refuse Nextcloud.
+Restic target passwords are generated files configured per target row, with
+mode 0600. The client REST htpasswd file is supplied through `htpasswdFile`.
+Generated per-service credentials under `/var/lib/ojuny` and the
+`ojuny-server password` commands are listed on [Services](services.md).
 
 ## Restore
 
@@ -148,7 +139,7 @@ Restore server data into a fresh install with the same flake:
 
    For MariaDB, import `/var/lib/ojuny/backup/dumps/mysql.sql` with the MariaDB
    client as an account with sufficient privileges.
-6. Rebuild and reboot with `sudo ojuny rebuild`.
+6. Rebuild with `sudo ojuny rebuild` and reboot.
 
 Restoring paths over a running system can overwrite live state; prefer
 restoring into a scratch target and copying the files you need. The Nix store

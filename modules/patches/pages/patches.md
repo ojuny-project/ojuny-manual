@@ -8,13 +8,11 @@ What a patch is, how the template imports and gates patches, which patches arriv
 
 ## What a patch is
 
-A patch is a Nix module stored in a git repository. Installing a patch copies one `.nix` file into your flake. It is not a package, plugin or separate service manager.
-
-Patches are not installed as packages. They arrive pre-included in the Ojuny template or are copied into the flake by `ojuny-patches install`. There is no package installation step for an individual patch.
+A patch is a Nix module stored in a git repository. It is not a package, plugin or separate service manager. Patches arrive pre-included in the Ojuny template or are installed as a `.nix` file by `ojuny-patches`; there is no package installation step for an individual patch.
 
 The template imports every `patch-*` module under `modules/patches/` through `modules/patches/00-patches.nix`. The import runs while the master switch `ojuny.patches` is enabled on the System page ("Enable patches", default off). A gate in `modules/patches/_gate.nix` keeps option declarations and imports available so the settings scanner can see each patch page, and gates the patch configuration behind the master switch. Each patch wrapper adds its own per-patch enable switch, default off. With either switch off, the patch options stay declared but its configuration is skipped.
 
-Because the flake evaluates the git tree, a module added by hand or by a tool must be staged with `git add` before a rebuild can see it. `ojuny-patches install` stages the copied file in a git flake automatically. The settings GUI Sync action stages the worktree as well.
+Because the flake evaluates the git tree, a module added or removed by hand must be staged with `git add` before a rebuild can see it. `ojuny-patches install` and `remove` stage their changes in a git flake automatically, and the settings GUI Sync action stages the worktree as well.
 
 ## Pre-included patches
 
@@ -44,7 +42,7 @@ Requirements:
 - Write permission on the flake directory and the patch directory.
 - Flakes enabled for the surrounding NixOS configuration.
 
-State lives in two XDG locations:
+State lives in three XDG locations:
 
 - `$XDG_CONFIG_HOME/ojuny/patches.conf` stores `local_repository` and `patch_directory`.
 - `$XDG_CONFIG_HOME/ojuny/repos.list` stores one repository URL per line. It is created with `https://github.com/ojuny-project/ojuny-patches` on first use.
@@ -54,24 +52,7 @@ When no `local_repository` is configured, the local repository defaults to the d
 
 ## Registry commands
 
-| Command | Usage | Behavior |
-| --- | --- | --- |
-| `sync` | `sync [repo]` | Clone missing repositories or run `git pull --ff-only` on existing ones. The optional argument matches a full URL or the cache name derived from it. A lock serializes concurrent syncs. |
-| `list` | `list available\|installed` | Print aligned `ID`, `NAME` and `SOURCE` or `STATUS` columns. `available` scans synced repository caches; `installed` reads `patch-*.nix` in the local patch directory. |
-| `configure` | `configure <local_repository\|patch_directory> <value>` | Write one key to `patches.conf` and print the key/value pair. An empty value exits 2. |
-| `repo list` | `repo list` | Print repository URLs one per line. |
-| `repo add` | `repo add <url>` | Append a URL. Whitespace is rejected with exit 2; an existing URL exits 6. |
-| `repo remove` | `repo remove <url>` | Prompt, remove the URL from the list and delete its cache directory. Does not remove patches already copied into the flake. |
-| `install` | `install <pattern>` | Resolve one patch, install its missing dependencies first, validate the patch and metadata, copy the module into the flake and stage it with `git add`. |
-| `remove` | `remove <pattern>` | Resolve one installed patch, prompt for confirmation unless `--yes` is given, delete the file and stage the removal. |
-| `info` | `info <pattern>` | Print metadata, repository, commit, patch path and install state for a registry match, or the basic facts for an installed-only file. |
-| `reinstall` | `reinstall <pattern>` | Remove an installed copy and install it again from the synced registry. Local edits to the installed file are lost. |
-
-Global options are `--flake <path>`, `--yes`, `-h`/`--help` and `-V`/`--version`. The `--flake` option overrides the local repository; `--yes` skips prompts in `remove` and `repo remove`.
-
-### Patch patterns
-
-A pattern may be an exact ID, an ID without the `patch-` prefix, or an extended regular expression. Matching is case-insensitive against both the full ID and the unprefixed name. `install zed`, `install patch-zed` and `install '^patch-ze'` resolve the same patch. A pattern that matches several patches prints the candidates to stderr and exits 6. A pattern that matches nothing exits 5. Dependency IDs in metadata are always exact IDs, not patterns.
+The command table, global options, and pattern matching rules for `ojuny-patches` are on the `Commands` page in the `cli` module. Dependency IDs are exact; see Dependencies.
 
 ### Install
 
@@ -84,7 +65,7 @@ ojuny-patches info patch-zed
 ojuny-patches install patch-zed
 ```
 
-Installation checks that the ID matches `^patch-[a-z0-9]+(-[a-z0-9]+)*$`, validates the metadata, parses the module with `nix-instantiate --parse` and checks that it defines a `flake.modules.nixos.<id>` or `flake.modules.homeManager.<id>` output. It installs missing dependencies first, recursing. A dependency cycle prints the cycle and exits 6. A dependency that cannot be found exits 5.
+Installation checks that the ID matches `^patch-[a-z0-9]+(-[a-z0-9]+)*$`, validates the metadata, parses the module with `nix-instantiate --parse` and checks that it defines a `flake.modules.nixos.<id>` or `flake.modules.homeManager.<id>` output. Dependency resolution and failure codes are under Dependencies.
 
 A legacy numbered file `NN-<id>.nix` in the patch directory is renamed to `<id>.nix` during install. If both the numbered file and `<id>.nix` exist, or several numbered files match, install exits 6 and leaves the files for you to resolve. If `<id>.nix` already exists, install prints `already installed: <id>` and returns 0.
 
@@ -108,7 +89,7 @@ The exact option path is set by each patch; read its module or its page. For exa
 Remove in the safe order:
 
 1. Turn the patch's enable switch off and rebuild. Leave the global `ojuny.patches` switch and the module file in place. The gate keeps the option declarations while skipping the configuration, so evaluation still has a declaration for the option.
-2. Run `ojuny-patches remove <id>` and confirm, or pass `--yes`. The module file is deleted and the deletion is staged.
+2. Run `ojuny-patches remove <id>` and confirm, or pass `--yes`. The module file is deleted.
 3. Rebuild again.
 
 Removing the module while its enable switch is still on leaves an option set without a declaration and fails evaluation. `remove` does not remove dependencies that other patches may also use. `reinstall` removes and copies the registry file again, overwriting any local edits to the installed module.
@@ -117,7 +98,7 @@ Removing the module while its enable switch is still on leaves an option set wit
 
 Metadata carries a comma-separated `dependencies` list of exact patch IDs. Dependencies are checked by file presence in the local patch directory, not by version and not by metadata comparison. Any installed file with that ID satisfies the dependency, even if it is older than the dependency expects.
 
-Missing dependencies are installed recursively before the requested patch. A cycle exits 6. A dependency that does not resolve in any synced repository and is not already installed exits 5. There is no version solver and no downgrade path; use `reinstall` or update the registry and reinstall when a patch's requirements change.
+Missing dependencies are installed recursively before the requested patch. A dependency cycle prints the cycle and exits 6. A dependency that does not resolve in any synced repository and is not already installed exits 5. There is no version solver and no downgrade path; use `reinstall` or update the registry and reinstall when a patch's requirements change. Dependency removal is manual.
 
 ## Repository layout and metadata
 
@@ -143,7 +124,7 @@ dependencies:
 version: 1
 ```
 
-Required fields are `name`, `id`, `description` and `version`; the catalogue generator requires all five fields including `dependencies`, which may be empty. `id` must equal the directory and file ID. `dependencies` is a comma-separated list of exact IDs. Optional fields include `tags` (comma-separated) and `inputs`, which names extra flake inputs a patch needs. The metadata body is the full patch page shown when a catalogue entry is expanded and is used as the installed patch's notes. The generator script checks required fields, requires a description longer than one word and fails when the checked-in catalogue is out of date.
+Required fields are `name`, `id`, `description` and `version`; the catalogue generator requires all five fields including `dependencies`, which may be empty. `id` must equal the directory and file ID; dependency values are described under Dependencies. Optional fields include `tags` (comma-separated) and `inputs`, which names extra flake inputs a patch needs. The metadata body is the full patch page shown when a catalogue entry is expanded and is used as the installed patch's notes. The generator script checks required fields, requires a description longer than one word and fails when the checked-in catalogue is out of date.
 
 ## Module shape
 
@@ -156,7 +137,7 @@ The reference shape is `templates/patch-template.nix` in the registry. A patch m
 
 `<namespace>` is the camelCase form of `<name>`: `my-patch` becomes `myPatch`. Option declarations and annotated assignments belong under `ojuny.patch.<namespace>.*` in the backend. Do not put non-enable option declarations, assignments or annotations in the wrapper.
 
-Annotated assignments must sit in a plain attribute set in backend `config` or directly inside `lib.mkIf`. The settings scanner drops annotations inside `lib.mkMerge`, a list literal, `map`, `forEach` or `lib.optionalAttrs`. Fix the module shape instead of working around the scanner.
+Annotated assignments follow the module shape rules on the `Menu and option annotations` page in the `settings-menu` module: keep them in the backend `config` set and do not work around the scanner.
 
 Backend configuration is gated on both the per-patch enable switch and the master `ojuny.patches` switch. A patch that adds a service, package or Home Manager module should keep that configuration behind the gate so a disabled patch changes nothing.
 
@@ -166,16 +147,11 @@ A patch is Nix code evaluated with the privileges of the system configuration. I
 
 The registry does not review what a patch does, and adding a repository or syncing it trusts its contents. Read the module before enabling it. Only add repositories you trust and only install patches you have inspected. A patch that adds a service runs that service on your machine; a patch that grants group membership or configures authentication changes your security posture.
 
-`ojuny-patches` itself runs as an unprivileged user and does not build, enable or activate anything. The risk enters at evaluation and activation. Pinning a repository checkout and reviewing changes between syncs limits surprise changes.
+`ojuny-patches` itself runs as an unprivileged user, so the risk enters at evaluation and activation. Pinning a repository checkout and reviewing changes between syncs limits surprise changes.
 
 ## Limits
 
-- The install, remove and reinstall paths are described from the source and tests; no end-to-end install transcript is recorded at the checked revisions. The commands are untested against a live session and have no tagged release.
-- Dependencies are file-presence checks with no version constraints. A stale installed file satisfies a dependency that expects newer options, and dependency removal is manual.
-- The pre-included patches in the template and the registry are separate copies. A fix applied to one does not reach the other until both are updated.
-- Reinstalling overwrites local edits to an installed module. Removing a file while its switch is on fails evaluation; turn the switch off and rebuild first.
-- A manually copied module must be staged with `git add` in a git flake or it is invisible to evaluation. The settings GUI Sync action stages the worktree.
-- The core `ojuny` categories do not manage patch stacks such as Docker, Flatpak or libvirt as imperative commands. Those remain declarative patch configuration.
+- No end-to-end install transcript is recorded at the checked revisions.
 - Patches are third-party content and sit outside the project's support boundary. Disk and memory use are not measured.
 
 ## Sources

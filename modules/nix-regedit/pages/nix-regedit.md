@@ -4,11 +4,11 @@
 
 ## What this covers
 
-How `nix-regedit` finds flakes, what it scans, how values are edited and written, the module options and defaults, and the editing and safety limits. It does not evaluate the full configuration to discover options, add new bindings, or manage flake inputs.
+How `nix-regedit` finds flakes, what it scans, how values are edited and written, the module options and defaults, and the editing and safety limits. It does not evaluate the full configuration to discover options, add new bindings, edit flake inputs, or restructure a module.
 
 ## Enable it
 
-The mainline Ojuny template enables the module from the **Nix settings** page. The **Tools** group has an **Install Nix Regedit** switch that sets `services.nix-regedit.enable = true`; the option defaults to `false`. The **System configuration** page also has an advanced **Binaries** group with **Registry editor** and **Registry editor release tag** controls for `auto`, `source`, `latest`, or `tag`. Rebuild with `sudo ojuny rebuild`.
+The mainline Ojuny template enables the module from the **Nix settings** page. The **Tools** group has an **Install Nix Regedit** switch that sets `services.nix-regedit.enable = true`. The **System configuration** page also has an advanced **Binaries** group with **Registry editor** and **Registry editor release tag** controls for `auto`, `source`, `latest`, or `tag`. Rebuild with `sudo ojuny rebuild`.
 
 The flake input is `nix-regedit`; the module is `inputs.nix-regedit.nixosModules.default`. Enabling it adds the package to `environment.systemPackages`. For temporary execution from the flake:
 
@@ -65,13 +65,8 @@ There is no backup, undo history, or cross-file transaction. Flakes are expected
 
 ## Limits
 
-- The flake selector is fixed to `$HOME/repos`, with a scan depth of three and a fixed skip list.
 - Only existing literal assignments are visible and editable. Dynamic attribute names, values created inside `lib.mkMerge`, lists of attribute sets, `map`, `forEach`, or other config-level expressions are skipped or not parsed as individual keys.
-- The scanner does not evaluate nixpkgs defaults. Type information beyond the value shape depends on `nixd`; a missing `nixd` leaves raw text editors.
-- The tool does not add or remove bindings, edit flake inputs, or restructure a module.
-- If `nixfmt` is missing or rejects the result, the edited file is still written unformatted, and syntax is not guaranteed. There is no built-in undo or backup.
-- Multiple edited files are not committed atomically. A failure partway through can leave some files rewritten.
-- `nixd` option queries may evaluate the selected flake and fetch its inputs; no sandbox is applied.
+- The scanner does not evaluate nixpkgs defaults. Type information beyond the value shape depends on `nixd`; no sandbox is applied to its option queries.
 
 ## Sources
 

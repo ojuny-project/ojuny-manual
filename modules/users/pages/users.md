@@ -53,7 +53,7 @@ Turn the switch off if you do not want timestamped backups next to managed files
 - Password. An empty answer leaves the account locked with `!`. A non-empty password is hashed with `mkpasswd -m yescrypt`, falling back to `mkpasswd -m sha-512`. The plain text is never written to the flake. If `mkpasswd` is missing, the script stops with an error.
 - SSH public keys, repeated until an empty line.
 
-The generated account uses `uid = 1000` and writes `home-manager.users.<name>.home.stateVersion`. The setup script passes the detected or chosen home state version to the generator. `system.stateVersion` is written once by host setup, is not prompted for and is not exposed in the settings menu. Keep both state versions at their original values.
+The generated account uses `uid = 1000` and writes `home-manager.users.<name>.home.stateVersion`. The setup script passes the detected or chosen home state version to the generator. Keep both state versions at their original values; the `System configuration` page in the `core` module covers `system.stateVersion`.
 
 ## Passwords and mutable users
 
@@ -70,7 +70,7 @@ The template's seed hash and the generator's locked-account option are intention
 - `networkmanager` allows network control through NetworkManager.
 - `wheel` grants administrative access through `sudo`.
 - `video` and `input` grant device access; `uinput` is needed for the synthetic input backend used by `ojuny input`.
-- `docker` and `libvirtd` are not granted by default. The Docker patch installs and enables the daemon but leaves the user out of `docker`, because that group is root-equivalent; use `sudo docker` or the patch's rootless mode. The Virtualization patch enables `libvirtd` and expects polkit for local sessions instead of group membership. Adding a user to either group is a deliberate host decision.
+- `docker` and `libvirtd` are not granted by default; the Docker and Virtualization patch group caveats are on the `Patches` page in the `patches` module. Adding a user to either group is a deliberate host decision.
 
 A group change applies to new sessions. Log out and back in, or reboot, after a rebuild that changes group membership.
 
@@ -80,7 +80,7 @@ A group change applies to new sessions. Log out and back in, or reboot, after a 
 
 When it is set, the backend resolves that entry in `users.users` and uses it for:
 
-- Expanding a relative `ojuny.repoPath` against the primary user's home. `ojuny.repoPath` defaults to `repos/nix-flake` and is projected to `/etc/ojuny/flake-path`.
+- Expanding a relative `ojuny.repoPath` against the primary user's home; the `Flake module contract` page in the `core` module covers the path projection.
 - The control user passed to `nix-builder-discovery`.
 - The initial account passed to `nix-connect`. When `nix-connect` is enabled, an assertion requires `ojuny.primaryUser` to be non-empty.
 

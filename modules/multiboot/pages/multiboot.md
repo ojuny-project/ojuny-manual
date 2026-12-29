@@ -92,23 +92,23 @@ rEFInd lists the Windows Boot Manager firmware entry and the Windows ESP loaders
 
 The direct chainload of `bootmgfw.efi` or the `BOOTX64.EFI` fallback shows the BitLocker password prompt and then fails to load Windows, so it is not the supported path. The scan records BitLocker detection in the manifest so `ojuny multiboot status` can show it. The service creates the Windows Boot Manager NVRAM entry if it is missing and keeps the existing boot order, so ojuny stays first.
 
+Under Secure Boot the helper can start Windows because Windows Boot Manager is Microsoft signed and enrollment includes the Microsoft keys. Another Linux distribution starts only when its boot loader is signed by a key the firmware trusts.
+
 ## Installing alongside Windows
 
 Windows NTFS is never resized by ojuny. Shrink the Windows partition in Windows Disk Management before starting the installer, and export the BitLocker recovery key first when BitLocker is enabled. A forced Linux-side NTFS shrink can leave Windows unbootable.
 
 The attended installer can shrink XFS, EXT4, BTRFS, f2fs and vfat partitions and install into the freed space. It does not resize NTFS. The whole-disk and unattended paths wipe the disk and are not dual-boot paths.
 
-Install Windows first. Windows recreates the ESP when it installs and removes a Linux bootloader installed before it. Do not resize the 200 MiB Windows ESP. The installer creates a 4 GiB ojuny ESP in the replaced partition and leaves the Windows ESP unassigned. systemd-boot, rEFInd, the kernels, the initrds and the recovery UKI live on the ojuny ESP. The installer rejects using the Windows ESP as the ojuny boot partition.
+Install Windows first. Windows recreates the ESP when it installs and removes a Linux bootloader installed before it. Windows keeps its 200 MiB ESP, 16 MiB MSR, Windows partition and 750 MiB recovery partition. Do not resize the 200 MiB Windows ESP. The installer creates the 4 GiB ojuny ESP in the replaced partition, whether that is free space or an existing partition, leaves the Windows ESP unassigned, and rejects using the Windows ESP as the ojuny boot partition. systemd-boot, rEFInd, the kernels, the initrds and the recovery UKI live on the ojuny ESP. Kernel and initrd files are deduplicated and unused files are removed when old entries are pruned.
 
 In this layout, Windows updates can rebuild the Windows ESP without removing the ojuny bootloader or the recovery UKI. rEFInd is the "Other systems" route to the Windows ESP, and BitLocker Windows starts through the firmware `BootNext` entry.
 
 ## Secure Boot
 
-Under Secure Boot the helper must be signed. The service signs it with `sbctl` when the Lanzaboote keys exist under `boot.lanzaboote.pkiBundle` (default `/var/lib/sbctl`). If Secure Boot is on and the helper is not signed, the firmware refuses to start it. `ojuny multiboot status` reports the helper state as `signed`, `unsigned` or `not-required`.
+Under Secure Boot the helper must be signed. The service signs it with `sbctl` when the Lanzaboote keys exist under `boot.lanzaboote.pkiBundle` (default `/var/lib/sbctl`). If Secure Boot is on and the helper is not signed, the firmware refuses to start it. `ojuny multiboot status` reports the helper state as `signed`, `unsigned` or `not-required`. Key enrollment and its limits belong to the `Secure Boot` page in the `secure-boot` module.
 
-The helper can start Windows because Windows Boot Manager is Microsoft signed and enrollment includes the Microsoft keys. Another Linux distribution can only start if its own boot loader is signed by a key the firmware trusts. That is the normal Secure Boot key problem, not something the helper can bypass.
-
-Lanzaboote measures its own systemd-boot path. Adding rEFInd to that path changes the PCR 4 measurements. Systems with Lanzaboote measured boot enabled must re-enroll their policy after enabling the helper.
+Adding rEFInd to the measured systemd-boot path changes the PCR 4 measurements. Systems with Lanzaboote measured boot enabled must re-enroll their policy after enabling the helper.
 
 ## Limits
 

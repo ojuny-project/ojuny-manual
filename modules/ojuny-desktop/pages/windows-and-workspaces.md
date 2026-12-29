@@ -34,15 +34,15 @@ The template Workspaces page includes an optional overflow layout daemon. It is 
 
 ## Tags and workspaces
 
-Workspaces and tags are the same concept in MangoWM. A window can sit on more than one tag, and more than one tag can be visible at once. The tag count defaults to 10. `SUPER+1` through `SUPER+0` use the `comboview` dispatcher and switch to that workspace, with a hold for multi-tag selection. `SUPER+Shift+1` through `SUPER+Shift+0` move the window to a workspace silently. `SUPER+Left/Right` and `SUPER+Up/Down` move to the previous or next workspace.
+Workspaces and tags are the same concept in MangoWM. A window can sit on more than one tag, and more than one tag can be visible at once. The tag count defaults to 10. Workspace and special workspace keybinds are listed in [Keybinds](keybinds.md).
 
 The template Workspaces page also exposes gathering occupied tags (on), sharing the scratchpad across monitors (on), a hidden tag-carousel switch (off), the default layout and per-workspace layout table.
 
-Tag 0 is the special workspace. `SUPER+T` moves the focused window into or out of it; `SUPER+Alt+Space` toggles it. The Special workspace group on the Workspaces page controls background dim (0.5) and the inner and outer gaps (5 px inner, 30 px outer by default).
+Tag 0 is the special workspace. The Special workspace group on the Workspaces page controls background dim (0.5) and the inner and outer gaps (5 px inner, 30 px outer by default).
 
 ## Scratchpads and quake console
 
-The quake-style scratchpad is enabled by default in the template, bound to `SUPER+grave`, with a width ratio of 0.7 and a height ratio of 0.55. It uses its own width, height, top offset and overlay placement above the bar.
+The quake-style scratchpad is enabled by default in the template, with a width ratio of 0.7 and a height ratio of 0.55. Its keybind is listed in [Keybinds](keybinds.md). It uses its own width, height, top offset and overlay placement above the bar.
 
 Additional named scratchpads are a keyed table on the Workspaces page. Each row has a stable key and fields for `enable`, `appId`, `title`, `command` and `chord` (`MOD+KEY`). Set `appId`, `title` or both to identify the window; an empty field is sent to Mango as `none`. The command must launch the application with that class or title, and must not contain commas because bind arguments and rule fields are comma-separated. A named scratchpad opens on the tag that is active when it is toggled; Mango has no per-tag pinning. Named scratchpads use the global scratchpad ratios and stay below the bar. `single_scratchpad` (off by default) hides the normal scratchpad and every other named scratchpad when one is shown.
 
@@ -62,17 +62,13 @@ The layer rule table defaults to one entry for namespace `ojuny-login-splash` wi
 
 The insets define a usable rectangle: `leftInset` 3, `rightInset` 3, `topInset` 45 (usually the bar height) and `bottomInset` 5. `gap` (4 px) is the inner gap between the two columns and between the two rows. Edge halves span the full usable rectangle in one direction, and quadrants use one column and one row, so moving the bar to another side changes only that side's inset without distorting the zones.
 
-The NixOS module writes the values to `/etc/ojuny/snap.conf`; Home Manager writes `~/.config/ojuny/snap.conf`. `ojuny-snap` sources the user file first and the system file second, so a rebuild applies to the next keypress without restarting the session. The script also runs standalone with built-in defaults. `movewin` and `resizewin` use global layout coordinates, so the script adds the monitor origin from `mmsg get monitor`. Mango currently parses a leading minus in `movewin` as a relative move, so for a negative target coordinate the script first dispatches `movewin,0,0` and then the target. That reset is a workaround for upstream coordinate parsing.
-
-## Middle click and window actions
-
-The default mouse binds let `SUPER+left-drag` move a window and `SUPER+right-drag` resize it. A middle click runs `ojuny-middle-click`, which applies a layout action and still passes the click through to the window. The default is maximize on a floating window and zoom on a tiled window. The template Keybinds page exposes those two actions as dropdowns (`maximize` or `none` for floating; `zoom`, `maximize` or `none` for tiling). A fullscreen window receives only the click.
+Snap configuration file locations and reload behavior are described under [Configuration](configuration.md). The script also runs standalone with built-in defaults. `movewin` and `resizewin` use global layout coordinates, so the script adds the monitor origin from `mmsg get monitor`. Mango currently parses a leading minus in `movewin` as a relative move, so for a negative target coordinate the script first dispatches `movewin,0,0` and then the target. That reset is a workaround for upstream coordinate parsing.
 
 ## Monitors and outputs
 
 Monitor rules are Nix values. A fresh template configuration defines generic `eDP-1` and `HDMI-A-1` rules so the first session is predictable. Replace them with the outputs the machine reports; the template does not prune stale output rows and Mango owns primary-output selection and the left-to-right fallback when no primary is configured.
 
-The template Display page exposes monitor position, resolution and fractional refresh rates, scale, tearing, HDR depth and other monitor fields through the monitor editor. Tearing can be disabled, enabled or enabled for fullscreen only. HDR depth choices are default, 8-bit and 10-bit; HDR depth requires HDR in the monitor rule and the Vulkan renderer. The page also exposes XWayland scaling, panel gamma and contrast (through `dms ipc call night`, requiring DMS API v34 or newer), and auto rotation through `iio-sensor-proxy` with `wlr-randr`, which has no effect without an accelerometer. `SUPER+O` toggles the focused display and `SUPER+Shift+O` toggles all displays without sleeping them.
+The template Display page exposes monitor position, resolution and fractional refresh rates, scale, tearing, HDR depth and other monitor fields through the monitor editor. Tearing can be disabled, enabled or enabled for fullscreen only. HDR depth choices are default, 8-bit and 10-bit; HDR depth requires HDR in the monitor rule and the Vulkan renderer. The page also exposes XWayland scaling, panel gamma and contrast and auto rotation through `iio-sensor-proxy` with `wlr-randr`, which has no effect without an accelerometer. Panel gamma and contrast use `dms ipc call night` and are described under [Surfaces](surfaces.md).
 
 ## Overview and switcher
 
@@ -93,7 +89,7 @@ The Mango defaults video of the workspace overview is described by the template 
 - Overflow switching is heuristic and ignores floating windows. Upstream Mango lacks a spawn/close-only watch, so the daemon filters streamed lines to avoid extra work.
 - Named scratchpad commands cannot contain commas, and named scratchpads have no per-tag pinning.
 - `ojuny-snap` uses screen zones and insets. A bar on another side needs the matching inset; negative absolute coordinates depend on the documented workaround.
-- Gamma and contrast apply commands need DMS API v34 or newer. HDR depth and tearing need a compatible renderer and monitor rule.
+- HDR depth and tearing need a compatible renderer and monitor rule.
 - No layout or dragging behavior has been recorded end to end.
 
 ## Sources

@@ -13,22 +13,15 @@ supported model table and graphics combinations are on
 
 ## Generated files and discovery
 
-Install tools and scripts find generated content by the flake module it
-declares, not by a fixed path. `scripts/flake_structure.py` scans for the
-module names and uses the fallback paths when no matching module exists.
+The shared module names, fallback paths and discovery rules for the hardware,
+bootloader, quirks, host-imports and facter files are on the `Flake module
+contract` page in the `core` module. Install tools and scripts find generated
+content by the flake module it declares, not by a fixed path.
 
-| Content | Module name | Fallback path |
-| --- | --- | --- |
-| Hardware and filesystems | `flake.modules.nixos.system-hardware` | `modules/00-hardware.nix` |
-| Bootloader | `flake.modules.nixos.system-bootloader` | Same hardware file |
-| Hardware quirks and profile import | `flake.modules.nixos.system-hardware-quirks` | `modules/backend/00-hardware-quirks.nix` |
-| Host imports | `flake.modules.nixos.host-imports` | `modules/00-imports.nix` |
-| Facter report | No module | `modules/facter.json` |
-
-A file with no `@menu` header is not shown in the settings GUI. The generated
-hardware, bootloader, facter and quirks files carry no menu header. The
-`Hardware profile` page is a normal menu page and the only hardware page in the
-settings GUI.
+The generated hardware, bootloader, facter and quirks files carry no `@menu`
+header, so the settings GUI skips them; the `Hardware profile` page is the only
+hardware page in the settings GUI. The annotation rules are on the `Menu and
+option annotations` page in the `settings-menu` module.
 
 `generate-hw` writes the `system-hardware` and `system-bootloader` modules. It
 reuses `/etc/nixos/hardware-configuration.nix` when present, otherwise it calls
@@ -38,8 +31,7 @@ the ESP and `/boot` as an XBOOTLDR partition it writes the two mount points. It
 also adds one `boot.initrd.luks.devices."<mapper>".device` line per open LUKS
 device, using the encrypted parent partition UUID. It refuses to overwrite an
 existing hardware module unless `--force` is passed, and it adds the module
-names to the host imports. The console, minimal, home server and modular server
-scripts also accept a target root and an extra boot configuration file.
+names to the host imports.
 
 The full generator is `scripts/regenerate-hardware.py`. It is exposed as
 `nix run .#regenerate-hardware`. A full run requires root, calls
@@ -55,9 +47,9 @@ nix run .#regenerate-hardware -- --profile-only
 
 The first run creates the quirks module at the discovered path or the fallback
 `modules/backend/00-hardware-quirks.nix`. Stage the file before rebuilding.
-After a hardware or profile change, apply it with `sudo ojuny rebuild boot` to
-make it the boot default, or `sudo ojuny rebuild` to switch the running system.
-`--profile <slug>` forces a profile for one run.
+Apply hardware or profile changes with the rebuild commands on the `Build and
+rebuild` page in the `cli` module. `--profile <slug>` forces a profile for one
+run.
 
 ## facter.json
 
@@ -86,19 +78,13 @@ state, effective GPU layout and layout source.
 
 ## Profile auto selection
 
-`ojuny.hardware.profile` defaults to `"auto"` on the Hardware profile page
-(`modules/07-system/09-facter.nix` in mainline, `modules/05-system/08-facter.nix`
-in console). The dropdown has a `facter` widget and its page description tells
-you to apply changes with `--profile-only`.
+`ojuny.hardware.profile` defaults to `"auto"` on the Hardware profile page. The
+dropdown has a `facter` widget and its page description tells you to apply
+changes with `--profile-only`.
 
-The table in `modules/backend/01-system/10-hardware-profile.nix` (console:
-`modules/backend/05-system/10-hardware-profile.nix`) has 145 rows across 25
-vendors. Each row names a vendor, a regular expression and a profile
-slug. The script mirrors the table, and the hardware profile check fails when
-the Nix table, the Python table, the vendor aliases or the coverage document
-drift apart.
-
-Selection works as follows:
+The selection table, mirrored in the generator script and checked against this
+manual, is described on [Hardware coverage and matrix](coverage.md). Selection
+works as follows:
 
 1. The vendor is derived from `smbios.system.manufacturer` through the alias
    list, for example `asustek` to `asus` and `dynabook` to `toshiba`.
@@ -109,20 +95,13 @@ Selection works as follows:
 4. `ojuny.hardware.detectedModel`, `detectedProfile` and `detectedState` expose
    the result to the page and the system check.
 
-The state values are `tested`, `untested`, `unsupported` and `unmatched`.
-`tested` means the profile was built and booted on that model. `untested` means
-the profile is offered but has not been verified in the repository. There is no
-separate `unverified` state in the code; the not-yet-verified state is spelled
-`untested`. `unsupported` means a profile exists but is not selected
-automatically or offered in the dropdown. `unmatched` means no table row
-matched. Currently 143 rows are `untested`, 2 are `unsupported` (Samsung
-NP900X3C and Toshiba Satellite), and none are `tested`.
-
-Automatic selection accepts `tested` and `untested` profiles. An `unsupported`
-or `unmatched` machine writes no import and displays that state. A concrete
-profile chosen in the dropdown, or passed as `--profile <slug>`, is a manual
-override and is honoured even when detection fails. The script rejects a slug
-that is not in the known profile set.
+The states are `tested`, `untested`, `unsupported` and `unmatched`. Automatic
+selection accepts `tested` and `untested` profiles. An `unsupported` or
+`unmatched` machine writes no import and displays that state. A concrete profile
+chosen in the dropdown, or passed as `--profile <slug>`, is a manual override
+and is honoured even when detection fails. The script rejects a slug that is
+not in the known profile set. State definitions, row counts and per-vendor
+coverage are on [Hardware coverage and matrix](coverage.md).
 
 The generated module is `system-hardware-quirks`. Its checked-in default in
 `modules/backend/00-hardware-quirks.nix` declares an empty module. The generator
@@ -139,8 +118,8 @@ imports = [ self.modules.nixos.<slug> ];
 ```
 
 When no profile is selected, it writes `imports = [ ];`. The `ojuny-` profiles
-implement local quirks where no upstream `nixos-hardware` profile exists. The
-mainline and console templates carry the `nixos-hardware` flake input.
+implement local quirks where no upstream `nixos-hardware` profile exists.
+Templates that use upstream profiles carry the `nixos-hardware` flake input.
 
 ## GPU variant resolution
 
@@ -165,15 +144,13 @@ vendors, or with no recognised card, is `unknown`. It also computes:
 - `source`, which is `facter` when the report has `graphics_card` and
   `unknown` otherwise.
 
-`gpuProfiles` records the profiles whose upstream module owns GPU settings. It
-has 42 entries. Each entry sets `owns = true` and lists `variants`, each with a
-layout and an optional replacement profile slug. Automatic detection picks the
-variant whose layout matches the detected layout, falling back to the first
-variant. For example, `dell-xps-15-7590` with a hybrid layout resolves to
-`dell-xps-15-7590-nvidia`, and `asus-zephyrus-ga402x-amdgpu` with a hybrid
-layout resolves to `asus-zephyrus-ga402x-nvidia`. The parenthesised suffix on
-the base slug of several ASUS and Lenovo entries is part of the upstream slug,
-and variant lookup still uses the table key.
+`gpuProfiles` records the profiles whose upstream module owns GPU settings. Each
+entry sets `owns = true` and lists `variants`, each with a layout and an
+optional replacement profile slug. Automatic detection picks the variant whose
+layout matches the detected layout, falling back to the first variant. The
+parenthesised suffix on the base slug of several ASUS and Lenovo entries is
+part of the upstream slug, and variant lookup still uses the table key. The
+entries and variant examples are on [Hardware coverage and matrix](coverage.md).
 
 `resolveGpuProfile` returns the effective profile, whether it is managed, the
 layout and the detection fields. `09-facter-backend.nix` exposes them as
@@ -215,8 +192,8 @@ matches no row gets no quirk import.
 
 The System page has an `ojuny.kernel` dropdown. Its constants are `lts`
 (default), `latest`, `zen`, `cachyos-latest`, `cachyos-lts`, `facter` and
-`Derived Minimal (Experimental)`. The console template exposes the same
-dropdown.
+`Derived Minimal (Experimental)`. Templates with the shared hardware stack
+expose that dropdown on their System page.
 
 When `ojuny.kernel = "facter"`, the backend sets `boot.kernelPackages` with
 `lib.mkDefault pkgs.linuxPackages`. A detected `nixos-hardware` profile that
@@ -238,35 +215,21 @@ this kernel selector and do not read the report for kernel selection.
 
 ## Template differences
 
-- Mainline desktop: full profile table, facter page and widget, GPU variant
-  resolution, device quirks, kernel selector and generated hardware under
-  `modules/07-system/`.
-- Console: the same profile, facter, GPU and kernel stack under
-  `modules/05-system/`, plus gamescope display and upscaling settings, controller
-  support and the optional EACv2 boot mode.
-- Minimal: hardware and bootloader generation and a facter report, with no
-  profile table, hardware settings page or GPU resolution.
-- Home server and modular server: generated hardware, bootloader, facter report
-  and an empty quirks module, with no profile table or hardware page.
-- CI server: generated hardware and bootloader with its own simpler
-  `regenerate-hardware` script, storage mounts, sizing guidance and an aarch64
-  builder guest.
-- Pro, Obunny, Fleet, Cluster and Pentest server: draft or unbuilt. Their
-  pages are short stubs.
+Each `hardware-*` page records that template's variant-specific wiring, paths,
+supported systems and limits. The shared mechanism is described above.
 
 ## Limits
 
-The coverage table is a test set, not a certification program, and no row is
-currently marked `tested`. The generator writes a profile import but does not
-prove that the profile builds or boots on the machine. Matching depends on
-SMBIOS strings; an unusual manufacturer or product string can fall through to
-`unmatched`. The GPU ownership table is partial, and a managed profile hides
-manual graphics controls even when you want an override. `regenerate-hardware`
-needs root for a full run and needs `nixos-facter`; `--profile-only` rewrites
-only the quirks module and leaves the hardware module and facter report as they
-are. The facter report must be tracked in Git, or a Git flake will not expose
-it. No hardware test run is recorded for the profile selection or GPU variant
-paths in these repositories.
+The generator writes a profile import but does not prove that the profile builds
+or boots on the machine; the coverage table is a support contract, not a
+certification program, as noted on [Hardware coverage and matrix](coverage.md).
+Matching depends on SMBIOS strings; an unusual manufacturer or product string
+can fall through to `unmatched`. The GPU ownership table is partial, and a
+managed profile hides manual graphics controls even when you want an override.
+`regenerate-hardware` needs root for a full run and needs `nixos-facter`;
+`--profile-only` rewrites only the quirks module and leaves the hardware module
+and facter report as they are. The facter report must be tracked in Git, or a
+Git flake will not expose it.
 
 ## Sources
 

@@ -8,13 +8,13 @@ What nix-builder-discovery (NBD) is, how to enable it through the Ojuny template
 
 ## Purpose
 
-NBD is a standalone Go service that lets Nix use other machines on a LAN as remote builders. It discovers peers, pairs devices with explicit approval on both sides, and runs each derivation as a job on an idle builder. A lost job can reattach during a reconnect grace and is retried on another builder after a transport failure.
+NBD is a standalone Go service that lets Nix use other machines on a LAN as remote builders. It discovers peers, pairs devices with explicit approval on both sides, and runs each derivation as a job on an idle builder.
 
 NBD is independent of nix-cache-discovery. It has its own discovery port, trust store, and CLI, and does not read or write NCD state. The two are expected to run together so build inputs and outputs can move through the LAN cache.
 
-NBD does not use SSH and does not give a client a Nix daemon connection. Device identity is an Ed25519 key generated at first start. The job API uses mutual TLS pinned to the approved key, and the builder runs Nix work as its unprivileged service user while the system Nix daemon supplies the sandbox.
+NBD does not use SSH. Device identity is an Ed25519 key generated at first start. The job API uses mutual TLS pinned to the approved key.
 
-NBD is not a binary cache and does not replace Nix's remote-build support. Instead it sets Nix's `build-hook` to a custom hook. The hook owns each derivation attempt, so it can submit a job, follow it, and retry on another builder instead of failing the derivation when a builder disappears.
+NBD is not a binary cache and does not replace Nix's remote-build support; it sets Nix's `build-hook` to a custom hook.
 
 ## Enable through the Ojuny template
 
@@ -35,7 +35,7 @@ services.nix-builder-discovery = {
 };
 ```
 
-The module requires either `discovery.ranges` or `discovery.auto = true`, and requires `infoPort` and `buildPort` to differ. It creates the `nix-builder-discovery` system user and group, the state directory (mode 0700) and runtime directory (mode 0755), the control socket group membership from `controlUsers`, the systemd service, and private-address firewall rules. It sets `nix.settings.build-hook` to the package's `nix-builder-discovery hook` command. It does not enable SSH and does not add a trusted user. The service runs as the unprivileged service user with systemd hardening including `ProtectSystem = strict`, `ProtectHome`, `PrivateTmp`, address-family restrictions, and restart on failure.
+The module requires either `discovery.ranges` or `discovery.auto = true`, and requires `infoPort` and `buildPort` to differ. It creates the `nix-builder-discovery` system user and group, the state directory (mode 0700) and runtime directory (mode 0755), the control socket group membership from `controlUsers`, the systemd service, and private-address firewall rules. It configures Nix's build hook as described under Build hook, job API, broker, and retry. It does not enable SSH and does not add a trusted user. The service runs as the unprivileged service user with systemd hardening including `ProtectSystem = strict`, `ProtectHome`, `PrivateTmp`, address-family restrictions, and restart on failure.
 
 The flake also exposes the package and a bundled binary release path, defaulting to building from source. For a one-shot identity or version check from a development shell, the CLI is `nix-builder-discovery`.
 
@@ -43,7 +43,7 @@ The flake also exposes the package and a bundled binary release path, defaulting
 
 ### Public info plane
 
-The public plane is always on when the service is enabled. It is plain HTTP and carries public data. The endpoint is `GET /.nix-builder-discovery/v1/info` on `infoPort` (default 5056).
+The public plane is always on when the service is enabled. It is unauthenticated by design, plain HTTP, and carries public data. The endpoint is `GET /.nix-builder-discovery/v1/info` on `infoPort` (default 5056).
 
 The payload is key/value text signed with the device's Ed25519 identity:
 
@@ -90,7 +90,7 @@ Precedence per direction:
 3. A neutral device follows the live default.
 4. A denied record always wins. Deny beats allow.
 
-`deny` means no prompt and no job. It never hides the device. `skip` is not persisted; it suppresses the current request and is reported as skipped.
+`deny` means no prompt and no job. It never hides the device. `skip` is not persisted; it suppresses the current request and is reported as skipped. There is no TTL-based build-scope suppression store beyond the current request.
 
 ### Build plane and pairing
 
@@ -112,7 +112,7 @@ Pairing is a two-phase flow:
 5. The client side approves, skips, or denies; the server side approves, skips, or denies. Both sides must trust to save trust on both sides. If either side denies, the denying side stores a denied record. A skip saves no trust record.
 6. The connection proceeds to the job API.
 
-In this implementation, decisions are made through `nix-builder-discovery pending` and `nix-builder-discovery decide <id> trust|skip|deny` on the local control socket. The design describes a per-user agent and an Ojuny desktop dialog; those are not present in this repository. An unanswered request expires after `pairTimeout` (default 60 seconds). The design notes that first contact relies on recognizing the hostname and short ID because a LAN relay could present two different keys; an optional matching code was considered but is not implemented here.
+In this implementation, decisions are made through `nix-builder-discovery pending` and `nix-builder-discovery decide <id> trust|skip|deny` on the local control socket. An unanswered request expires after `pairTimeout` (default 60 seconds).
 
 ## Build hook, job API, broker, and retry
 
@@ -145,7 +145,7 @@ Output transfer has two modes:
 - **Direct mode (default).** The builder exports the output closure with `nix-store --export` and the client downloads it into the runtime directory. The hook imports it with `nbd-import`, a small libstore helper packaged with NBD. The helper exists because `nix-store --import` can deadlock against the build goal's output lock.
 - **Cache mode.** When `cacheURL` is set, the builder advertises it in the public payload and the hook pulls outputs with `nix copy --from` instead of downloading an export from the job API.
 
-Inputs are not sent through the job API. The builder must get inputs through its own substituters; with cache mode a builder can use the LAN cache. Input transfer for a builder with no cache is the remaining implementation gap.
+Inputs are not sent through the job API. The builder must get inputs through its own substituters; with cache mode a builder can use the LAN cache.
 
 Idle policy defaults require an idle local session and AC power when a battery exists. The monitor checks login sessions with `loginctl`, power supply state in `/sys/class/power_supply`, and local builds by looking for `nixbld` processes. `idle.session` and `idle.power` disable those checks. A busy device stays busy while a build or job runs and returns to idle after.
 
@@ -170,7 +170,7 @@ $ nix-builder-discovery trust revoke-default
 $ nix-builder-discovery jobs
 ```
 
-`fingerprint` reads or creates the identity from the state directory (default `/var/lib/nix-builder-discovery`, overridden by `-state-dir` or `NBD_STATE_DIR`) and prints short ID, full fingerprint, and public key. `peers` includes denied and neutral devices because visibility is independent of trust. `trust allow` works for a device that has never prompted, using the fingerprint from discovery. Commands that change trust require the service and fail when it is not running. The service is the single writer of the trust store; CLI, hook, and any future agent read through it.
+`fingerprint` reads or creates the identity from the state directory (overridden by `-state-dir` or `NBD_STATE_DIR`) and prints short ID, full fingerprint, and public key. `peers` includes denied and neutral devices because visibility is independent of trust. `trust allow` works for a device that has never prompted, using the fingerprint from discovery. Commands that change trust require the service and fail when it is not running. The service is the single writer of the trust store; CLI, hook, and any future agent read through it.
 
 `serve` accepts the runtime flags corresponding to the module options, including `--state-dir`, `--runtime-dir`, `--hostname`, `--system`, `--info-port`, `--build-port`, `--cache-url`, `--incoming-default`, `--outgoing-default`, discovery flags, `--max-connections`, `--wait`, `--wait-timeout`, `--pair-timeout`, `--reconnect-grace`, `--max-attempts`, `--idle-session`, `--idle-power`, `--control-socket`, `--nix`, and `--log-level`.
 
@@ -184,7 +184,7 @@ $ nix-builder-discovery jobs
 | `defaults.outgoing` | `"ask"` | Policy for building elsewhere: `ask`, `allow`, `deny` |
 | `systems` | host system | Systems offered and requested |
 | `infoPort` | `5056` | Public info port |
-| `buildPort` | `5057` | TLS job API port; must differ from `infoPort` |
+| `buildPort` | `5057` | TLS job API port |
 | `cacheURL` | `""` | Binary cache for inputs and outputs; empty uses direct export |
 | `discovery.ranges` | `[]` | Prefixes scanned for peers; empty requires `discovery.auto` |
 | `discovery.auto` | `false` | Use the connected subnet at startup |
@@ -202,34 +202,28 @@ $ nix-builder-discovery jobs
 | `controlUsers` | `[]` | Users allowed to use the control socket |
 | `stateDir` | `/var/lib/nix-builder-discovery` | Identity and trust store |
 | `runtimeDir` | `/run/nix-builder-discovery` | Control socket and output archives |
-| `openFirewall` | `true` | Open info and build ports to private, link-local, and unique-local addresses |
+| `openFirewall` | `true` | Open info and build ports in the firewall |
 | `extraArgs` | `[]` | Extra service arguments |
 
-The module distinguishes systems and ports and writes firewall rules only for private IPv4 ranges, link-local, private IPv6 (`fc00::/7`), and link-local IPv6 (`fe80::/10`). The public info endpoint is intentionally unauthenticated; the build port is gated by TLS and trust.
+The module distinguishes systems and ports and writes firewall rules only for private IPv4 ranges, link-local, private IPv6 (`fc00::/7`), and link-local IPv6 (`fe80::/10`).
 
 ## Security and threat model
 
-- The public plane is unauthenticated by design. Its data is public and signed by the device key.
-- Trust is per device, explicit, and revocable. A lost device should be revoked on every device that trusted it; there is no certificate authority.
-- The job API authenticates both sides with certificates pinned to approved fingerprints. An approved client can ask the builder to run derivations, but the builder runs them as its unprivileged service user under the system Nix daemon's sandbox, with no client-supplied Nix options. The client never receives a daemon connection and cannot change daemon settings or disable the sandbox.
+- Trust is per device, explicit, revocable, and not per-user. A lost device should be revoked on every device that trusted it; there is no certificate authority.
+- The job API authenticates both sides with certificates pinned to approved fingerprints. An approved client can ask the builder to run derivations, but the builder runs them with no client-supplied Nix options. The client never receives a daemon connection and cannot change daemon settings or disable the sandbox.
 - Input-addressed build outputs are trusted wholesale. Nix cannot verify their correctness; a compromised builder can return wrong results. Content-addressed outputs are verifiable by hash. A duplicate-build quorum is not part of this version.
 - A signature proves who built a path, not that the path is correct.
 - First contact relies on recognizing the hostname and short ID on both screens. A LAN relay can present different keys to each side; a matching code is not implemented in this version.
-- Trust is device scoped, not per-user. The build hook runs under the Nix daemon and uses the service's local control socket.
+- The build hook runs under the Nix daemon and uses the service's local control socket.
 
 ## Limits and current gaps
 
-- This is an early implementation. The two-node VM test passes; the full trust and retry matrix and Ojuny integration are still pending.
-- The design specifies a per-user approval agent and an Ojuny desktop dialog. This repository has no agent or GUI binary; pairing is approved with the CLI `pending` and `decide` commands.
-- Input transfer for a builder with no cache is not implemented. Direct mode transfers outputs with `nix-store --export` and `nbd-import`; inputs still arrive through the builder's own substituters unless `cacheURL` points to a cache the builder can use.
+- The design specifies a per-user approval agent and an Ojuny desktop dialog. This repository has no agent or GUI binary.
+- Input transfer for a builder with no cache is not implemented.
 - Public-IP gating and `trustedNetworks`/`publicIpUrl` options described in the design are not implemented in the current module or service.
-- `skip` is not persisted as a trust record and has no TTL-based build-scope suppression store beyond the current request.
 - The idle policy covers sessions and battery/AC state; there is no configured time-window policy or CPU threshold in the current module despite design mentions.
-- NBD does not use SSH, does not enable SSH, and does not add a trusted user.
-- There is no CA, no per-user trust, no Windows or macOS support, and no migration or resumption of an in-flight build after `reconnectGrace` expires. A reconnect during the grace window resumes log streaming and result delivery; after that the attempt is discarded and retried elsewhere.
+- There is no Windows or macOS support. There is no migration or resumption of an in-flight build after `reconnectGrace` expires.
 - A builder process crash loses its active jobs; the client detects the lost connection and retries on another builder.
-- Nix only invokes the build hook when local capacity is unavailable, so NBD offloads when a client is busy or the system differs rather than sending every build remotely. Setting `max-jobs = 0` sends everything remotely and removes local fallback.
-- Build outputs are only as trustworthy as the builder for input-addressed derivations.
 
 ## Sources
 

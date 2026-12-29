@@ -6,7 +6,7 @@
 
 Raven runs Windows applications on Linux without a virtual machine. Windows programs are installed with their own installers, the same ones used on a PC, and start directly on the CPU. Raven plays the part of the Windows kernel and its services for processes, threads, files, the registry, windows and input. Graphics go to Wayland and Vulkan, with DXVK and vkd3d-proton for Direct3D.
 
-This page covers requirements, building and provisioning, prefixes and snapshots, ownership layers, file and network controls, command line modes, tested applications, Ojuny template integration and limits.
+The page covers requirements, building and provisioning, prefixes, ownership, file and network controls, command line modes, tested applications, template integration and limits.
 
 ## Requirements and building
 
@@ -60,9 +60,9 @@ The Nix package in `nix/package.nix` builds the full runtime from pinned compone
 
 `RAVEN_PREFIX` is the Windows installation a program sees, with its own `C:` drive and registry. Programs installed in the same prefix see each other, as on one Windows machine. A separate prefix keeps a program apart from others.
 
-Raven snapshots the prefix before every installer. `build/native/raven --restore-prefix` restores the newest snapshot or a named one; `--snapshot-prefix` takes a manual snapshot, and `--list-snapshots` lists them. The ten newest automatic install snapshots are kept. A restore first snapshots the current prefix as `before-restore`.
+Raven snapshots the prefix before every installer and keeps the ten newest automatic install snapshots. A restore restores the newest snapshot or a named one and first snapshots the current prefix as `before-restore`. Manual snapshot, restore and listing commands are under Command line.
 
-When an installer ends, what it created belongs to the program it installed. A program that nothing installed is known by its executable and owns the folder it runs from inside the prefix. Each program writes what it owns, and new files where nothing existed, in place for every program to see. Changes anywhere else in the prefix go to a layer only that program sees. `--discard-layer NAME` or the control panel throws the layer away; `--list-apps` prints the program ids.
+When an installer ends, what it created belongs to the program it installed. A program that nothing installed is known by its executable and owns the folder it runs from inside the prefix. Each program writes what it owns, and new files where nothing existed, in place for every program to see. Changes anywhere else in the prefix go to a layer only that program sees; the control panel can throw the layer away.
 
 The user's documents, temporary folders and registry keys Windows reads for every program, such as Run, Uninstall and file types, remain shared.
 
@@ -120,7 +120,7 @@ raven --discard-layer NAME
 raven --reboot
 ```
 
-`--reboot` simulates a Windows restart by applying pending file moves and deletions left by installers and running programs registered for the next logon.
+`--snapshot-prefix` takes a manual snapshot, `--restore-prefix` restores the newest or a named snapshot, `--list-snapshots` lists snapshots, `--list-apps` prints program ids, and `--discard-layer` throws away a program layer. `--reboot` simulates a Windows restart by applying pending file moves and deletions left by installers and running programs registered for the next logon.
 
 Useful environment variables include `RAVEN_PREFIX`, `RAVEN_BACKTRACE` to print a backtrace on uncaught exceptions or faults, `RAVEN_TRACE_FILE=PATH` to write diagnostics to `PATH.<pid>`, `RAVEN_PARALLEL` and `RAVEN_SERIAL` to control parallel guest threads, `RAVEN_PARALLEL_PROGRAM=NAME` to select one program for parallel threads, `RAVEN_NO_SNAPSHOT`, `RAVEN_OPENGL_DIRECTORY` and `RAVEN_TEST_RUNTIME`. The runtime raises its file descriptor limit as far as the hard limit allows and defaults to parallel guest threads when more than one CPU is available.
 
@@ -180,20 +180,15 @@ With `raven` selected, the template provides:
 - `ojuny-raven-bat FILE.bat`, best-effort through `cmd.exe`; interactive scripts need a terminal.
 - `ojuny-raven-control` for the Raven control panel.
 - Failure reports under `${XDG_STATE_HOME:-$HOME/.local/state}/ojuny/raven`, including the log, Raven revision, hardware, OS, kernel, compositor, selected environment, sandbox refusals, and a survey-mode relaunch button gated by confirmation.
-- Optional switches for printing to Linux CUPS queues via a `cups:QUEUE` prefix target, and for building the VST 3 bridge (`raven-vsthost.exe` and `raven-vst.so`) so a Linux host can run Windows VST 3 plugins.
+- Optional switches, both off by default, for printing to Linux CUPS queues via a `cups:QUEUE` prefix target, and for building the VST 3 bridge (`raven-vsthost.exe` and `raven-vst.so`) so a Linux host can run Windows VST 3 plugins. Enabling either increases the build.
 
 The engine choice does not affect Steam or Proton. Installed Windows programs are exported as menu entries and icons from the prefix. Apply configuration changes with `sudo ojuny rebuild`.
 
 ## Limits
 
 - Linux on `x86_64` only. Other architectures and macOS are not targets.
-- No stable releases; fixes land on main. Not every Windows program works, and Raven is not guaranteed to run a given program.
-- `.bat` handling in the Ojuny template is best-effort, and interactive batch scripts need a terminal.
-- Raven is not a general-purpose security sandbox. Programs run with the user's permissions, and host paths mapped into a prefix or granted by the user are reachable. Landlock confinement is kernel-dependent.
-- An installer's snapshot and ownership tracking rely on detecting installer-like programs; setting `RAVEN_NO_SNAPSHOT` or starting programs from another program changes that behavior.
-- Some tests and application scores require software or redistributables that are not redistributed; those tests skip unless local copies are supplied.
+- Installer detection is heuristic; setting `RAVEN_NO_SNAPSHOT` or starting programs from another program changes snapshot and ownership behavior.
 - The Nix package builds a large pinned component set, including cross-compiled Windows components, Skia and graphics libraries. Builds and runtime closures are substantial.
-- Raven's default Ojuny switches for CUPS printing and the VST 3 bridge are off; enabling them increases the build.
 
 ## Sources
 

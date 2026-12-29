@@ -4,23 +4,21 @@
 
 ## What this covers
 
-Every option in the `desktop.ojuny.console.*` surface shared by the NixOS and Home Manager modules, with its default and the Gamescope or Steam argument it produces. It records the flags rather than the hardware results: HDR, VRR, tone mapping and gamut still depend on the GPU, kernel, Mesa and display.
+Every option in the `desktop.ojuny.console.*` surface shared by the NixOS and Home Manager modules, with its default and the Gamescope or Steam argument it produces. It records the flags rather than the hardware results; session behavior, ownership and hardware limits are under [Console desktop session](session.md).
 
 ## Session
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `enable` | bool | `false` | Install the console session layer. |
-| `session.name` | string | `"ojuny-console"` | Wayland session id and desktop file name. It must not be `steam`. |
+| `session.name` | string | `"ojuny-console"` | Wayland session id and desktop file name. See the session page for the reserved `steam` id. |
 | `session.steamArgs` | list of string | `[ "-steamos" "-pipewire-dmabuf" "-gamepadui" ]` | Arguments passed to Steam. |
 | `session.extraGamescopeArgs` | list of string | `[ ]` | Extra Gamescope arguments appended after the typed flags. |
 | `session.recoveryCommand` | string | `""` | Command run when the gaming session exits non-zero. Empty leaves recovery to the display manager. |
 | `autoLogin.enable` | bool | `false` | Enable display manager auto-login. NixOS only. |
 | `autoLogin.user` | null or string | `null` | Account used for auto-login. NixOS only. |
 
-`desktop.ojuny.console` always uses `ojuny-console.desktop` with the id from `session.name`. It never writes, replaces or claims `steam.desktop`. `programs.steam.gamescopeSession` is refused by an assertion for the same reason.
-
-On NixOS the module enables the dux greeter with sway when the console layer is enabled. With auto-login off the greeter lists the console session. The console template always enables the session and exposes auto-login and the recovery command on its Console page.
+The session file, assertions and auto-login behavior are described under [Console desktop session](session.md).
 
 ## Steam
 
@@ -58,7 +56,7 @@ The wrapper builds Gamescope arguments from these options. A flag appears only w
 | `display.forceComposition` | bool | `false` | `--force-composition` |
 | `display.forceOrientation` | enum | `"normal"` | `--force-orientation` when not `normal` |
 
-HDR, VRR, inverse tone mapping and gamut widening are passed to Gamescope. The options cannot make unsupported hardware or modes work. `session.extraGamescopeArgs` remains the raw fallback for flags the typed surface does not carry.
+HDR, VRR, inverse tone mapping and gamut widening are passed to Gamescope. `display.forceWindowsFullscreen` makes web apps and external applications fill the output without their own fullscreen switch. The options cannot make unsupported hardware or modes work; hardware dependencies are under [Console desktop session](session.md). `session.extraGamescopeArgs` remains the raw fallback for flags the typed surface does not carry.
 
 ## Audio
 
@@ -97,14 +95,12 @@ Power options are NixOS only and are ignored by the Home Manager module.
 
 ## NixOS-only options
 
-The Home Manager module ignores these options: `autoLogin.*`, `power.*`, `steam.extraCompatPackages`, `input.steamHardware`, `input.extraUdevRules` and `input.extest`. The Home Manager session entry also needs the display manager to scan or link the session file outside the user profile.
+The Home Manager module ignores these options: `autoLogin.*`, `power.*`, `steam.extraCompatPackages`, `input.steamHardware`, `input.extraUdevRules` and `input.extest`. The Home Manager session entry limitation is described under `Configuration` in `ojuny-desktop`.
 
 ## Limits
 
-- The options only render configuration and command arguments. HDR, VRR, scaling, frame limiting and orientation require Gamescope, driver and display support.
-- There is no console settings frontend in this repository. The console template uses `nix-web-gui` as its settings surface.
-- The options and the session are not hardware-tested. No hardware combination is certified.
-- Values changed in the running session do not survive without the matching Nix change. Persistent values belong in the template modules and a rebuild.
+- The options only render configuration and command arguments. Unsupported hardware or modes do not work through an option; hardware dependencies are under [Console desktop session](session.md).
+- Values changed in the running session do not survive without the matching Nix change. Persistent values belong in the template modules and a rebuild; rebuild modes are owned by the Build and rebuild page in the cli module.
 
 ## Related pages
 

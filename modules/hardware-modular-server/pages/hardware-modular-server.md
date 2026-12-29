@@ -1,14 +1,15 @@
 # Modular server hardware
 
-> Status: implemented in the modular server base for x86_64-linux. No hardware install run is recorded, and the hardware layer has no profile or GPU selection.
+> Status: implemented in the modular server base for x86_64-linux. No hardware install run is recorded.
 
 ## What this covers
 
 What `ojuny-modular-server` carries for hardware: its generated hardware and
-bootloader module, the empty hardware quirks module, the shared generator apps,
-data mounts and the base platform limits. The modular server copies its core
-from the home server template and adds the server-modules engine; the hardware
-layer remains generation only.
+bootloader module, the empty hardware quirks module, the shared generator apps
+and the platform limits. The shared generation and facter rules are on the
+`Hardware configuration` page in the `hardware` module. Storage and share
+behavior is on the `Modular server` page in the `modular-server` module and the
+`Storage and mounts` page in the `storage` module.
 
 ## Generated hardware files
 
@@ -35,57 +36,24 @@ include a `nixos-hardware` input.
 
 The base exposes the same preparation apps as the home server template:
 `generate-hw`, `prepare-repo`, `regenerate-hardware`, `setup`, `check`,
-`generate-user` and `create-new-system`.
-
-`scripts/generate-hw.sh` discovers the hardware and bootloader module through
-`scripts/flake_structure.py`, then writes both from
-`/etc/nixos/hardware-configuration.nix` or
-`nixos-generate-config --show-hardware-config`. It supports
-`OJUNY_TARGET_ROOT`, `OJUNY_BOOTLOADER`, `OJUNY_BOOT_DEVICE` and
-`OJUNY_EXTRA_BOOT_CONFIG`, selects UEFI systemd-boot or BIOS GRUB, records the
-split `/efi` and XBOOTLDR layout when present, adds LUKS parent UUID lines, runs
-`nixos-facter` with `sudo` when needed to write `modules/facter.json`, and adds
-the hardware and bootloader module names to the host imports. It refuses to
-overwrite without `--force`.
-
-`scripts/regenerate-hardware.sh` is the flake's `regenerate-hardware` app. It
-accepts `--root`, `--target-root`, `--extra-boot-config`, `--firmware` and
-`--boot-device`, exports the matching variables and executes
-`generate-hw.sh --force` through `OJUNY_GENERATE_HW`. It writes the hardware
-and bootloader modules and the facter report. It has no `--profile`,
-`--profile-only` or profile selection option, and it does not write an import
-into the quirks module. The quirks module stays empty.
+`generate-user` and `create-new-system`. It carries `scripts/generate-hw.sh`
+and the packaged `scripts/regenerate-hardware.sh`, which executes
+`generate-hw.sh --force` through `OJUNY_GENERATE_HW` and writes the hardware and
+bootloader modules and the facter report. It has no `--profile` or
+`--profile-only` option.
 
 The facter report is written to `modules/facter.json` by the generator but is
 not read by any module in this base, and `hardware.facter.reportPath` is not
-set. Regenerate hardware with `nix run .#regenerate-hardware`; apply the
-result with `sudo ojuny rebuild boot` or `sudo ojuny rebuild`. Generated
-hardware, bootloader, facter and quirks files must not be edited by hand.
+set. The generator behavior and facter rules are on the `Hardware configuration`
+page in the `hardware` module.
 
-## Storage and platform
+## Platform limits
 
-The storage design in `docs/design/01-base-server.md` gives the mounts page
-control of `fileSystems` and protected mount points, while shares manage NFS
-exports and SFTP access. NFS and SFTP are disabled by default. Core filesystems
-stay in the generated hardware module. There is no backup module or
-`ojuny.backup` option in this base, and no RAID or ZFS pool manager is
-documented.
-
-The modular server targets one headless x86_64 server. It has no
-high-availability cluster, no public multi-tenant hosting and no hardware
-profile selection. The server-modules pages installed under `modules/server/`
-configure services and do not change the hardware generator or the profile
-layer.
-
-## Limits
-
-The hardware layer is generation only: no profile table, no facter consumer, no
-GPU ownership or variant resolution, no device quirk import, no kernel selector
-and no hardware settings page. The hardware module is a default stand-in until
-the generator or installer overwrites it for the target. The facter report is
-written but unused. `regenerate-hardware` cannot rewrite a profile import
-because none exists, so there is no `--profile-only` mode. The base targets
-x86_64-linux and records no hardware test run.
+Shared limits are on the `Hardware configuration` page in the `hardware`
+module. The hardware module is a default stand-in until the generator or
+installer overwrites it for the target. The base targets one headless server;
+the server-modules pages installed under `modules/server/` configure services
+and do not change the hardware generator or the profile layer.
 
 ## Sources
 

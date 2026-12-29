@@ -51,19 +51,17 @@ The response advertises `StoreDir: /nix/store`, `WantMassQuery: 1`, and `Priorit
 
 Sources are consulted in order: the local Nix store, live LAN peers, then configured fallback substituters. The daemon rewrites every served narinfo to `Compression: none` and serves NARs uncompressed. When an upstream only has a compressed NAR, the daemon decompresses it in the stream, so a client never sees a compression mismatch between narinfo and NAR. The proxy supports zstd, xz, bzip2, brotli, and uncompressed streams from upstream caches. When all sources are exhausted it answers `404`, so Nix treats the path as unavailable and builds it instead of failing substitution. `503` is reserved for a failed local store where the cache itself cannot answer.
 
-`exclusive = true` makes this daemon the only substituter on the host, so all substitution goes through it and local peers are preferred over public caches. `exclusive = false` prepends the local cache to existing substituters. Running with `exclusive = false` and without signature checks can allow unverified access to regular substituters not configured in nix-cache-discovery; enable signature requirements or keep exclusivity on outside testing.
+`exclusive = true` makes this daemon the only substituter on the host, so all substitution goes through it and local peers are preferred over public caches. `exclusive = false` leaves existing substituters after the local cache.
 
-Proxy requests follow `proxy.timeout` per upstream narinfo attempt (default 30 seconds), retry `proxy.retries` extra times (default 3) on timeout or server error, and can wait up to `proxy.wait` (default 120 seconds) while no source is reachable so a short network drop does not fail a build. Narinfo responses are cached, with a short negative cache for misses.
+Proxy requests follow `proxy.timeout` per upstream narinfo attempt, retry `proxy.retries` extra times on timeout or server error, and can wait up to `proxy.wait` while no source is reachable so a short network drop does not fail a build. Narinfo responses are cached, with a short negative cache for misses.
 
 ## Discovery and networks
 
 Discovery probes the configured prefixes on the cache port and requests the daemon info endpoint `GET /.nix-cache-discovery/v1/info`. Local subnets inside configured ranges are scanned first. The total scanned address count is capped at 65536 addresses. Peers score by latency, failures, availability, and misses; a peer that misses repeatedly or cannot be reached is skipped or cooled down until it answers again.
 
-`discovery.ranges` lists the prefixes to scan. `discovery.auto = true` uses the connected network's subnet at startup for both discovery and the client allowlist, ignores explicit ranges, and periodically refreshes the prefix; it waits until a usable local prefix exists. `allowedClients` restricts clients by source prefix and is also the probe set; requests from other addresses get `403`. When `allowedClients` is empty, it defaults to `discovery.ranges`. Loopback clients are always allowed. On a closed trusted-network gate, non-loopback peers are dropped and refused while loopback keeps working.
+`discovery.ranges` lists the prefixes to scan. `discovery.auto = true` uses the connected network's subnet at startup for both discovery and the client allowlist, ignores explicit ranges, and periodically refreshes the prefix; it waits until a usable local prefix exists. `allowedClients` restricts clients by source prefix and is also the probe set; requests from other addresses get `403`. When `allowedClients` is empty, it defaults to `discovery.ranges`. Loopback clients are always allowed. A scan range must be contained in an allowed client prefix. On a closed trusted-network gate, non-loopback peers are dropped and refused while loopback keeps working.
 
-`trustedNetworks` lists public IP addresses or prefixes where serving and discovery are allowed. When non-empty, the daemon periodically fetches its current public IP from `publicIpUrl` (default `https://api.ipify.org`) every `trustCheckInterval` seconds (default 60). On any other network it stops discovery, clears known peers, and refuses every non-loopback client. Empty disables the check. Verification of fallback narinfos against `trusted-public-keys` is controlled by `verifyFallbackSignatures` (default true). LAN peers are not signature-checked by the proxy because they are trusted by network membership; use signed narinfos and Nix signature enforcement for a stricter deployment.
-
-`signingKeyFile` optionally holds a binary cache signing key. When set, narinfos are signed, `publicKey` is required and added to `nix.settings.trusted-public-keys`, and the module does not force `nix.settings.require-sigs` off. When unset, the module forces `nix.settings.require-sigs` to false and the host trusts the local daemon directly. To make Nix require signatures even without a local signing key, set `nix.settings.require-sigs = true` and configure appropriate trusted public keys. The module's `publicKey` option expects the public half matching `signingKeyFile`.
+`trustedNetworks` lists public IP addresses or prefixes where serving and discovery are allowed. When non-empty, the daemon periodically fetches its current public IP from `publicIpUrl` every `trustCheckInterval` seconds. On any other network it stops discovery, clears known peers, and refuses every non-loopback client. Empty disables the check.
 
 ## Availability states
 
@@ -94,7 +92,7 @@ $ ncd unpause
 - `details [peer]` describes the named peer, or the local daemon when no peer is named. The peer argument matches a discovered peer's hostname or IP address.
 - `pause` and `unpause` change runtime availability through the daemon's loopback control endpoint and print the resulting state.
 
-Each subcommand accepts `-addr URL`. Without it, `NCD_ADDR` is used, then `http://127.0.0.1:5000`. The status and availability control endpoints answer loopback requests only, so `ncd` runs on the host that runs the daemon. The NixOS module sets `NCD_ADDR` to the configured port.
+Each subcommand accepts `-addr URL`. Without it, `NCD_ADDR` is used, then `http://127.0.0.1:5000`. The status and availability control endpoints answer loopback requests only, so `ncd` runs on the host that runs the daemon.
 
 ## Module options and defaults
 
@@ -102,7 +100,7 @@ Each subcommand accepts `-addr URL`. Without it, `NCD_ADDR` is used, then `http:
 | --- | --- | --- |
 | `enable` | `false` | Enable the daemon and host Nix cache wiring |
 | `package` | package from this flake | Daemon and `ncd` source |
-| `port` | `5000` | Port used to serve the cache and scan peers; must match across peers |
+| `port` | `5000` | Port used to serve the cache and scan peers |
 | `listenAddress` | `"0.0.0.0"` | HTTP(S) listener bind address |
 | `allowedClients` | `[]` | Client prefixes allowed to connect and the probe set; empty uses `discovery.ranges`; ignored with `discovery.auto` |
 | `priority` | `30` | Binary cache priority in `nix-cache-info` |
@@ -113,7 +111,7 @@ Each subcommand accepts `-addr URL`. Without it, `NCD_ADDR` is used, then `http:
 | `trustedNetworks` | `[]` | Public IPs or prefixes where serving and discovery are allowed; empty disables the check |
 | `publicIpUrl` | `"https://api.ipify.org"` | Plain-text public IP lookup URL used only with `trustedNetworks` |
 | `trustCheckInterval` | `60` | Seconds between public IP checks |
-| `discovery.ranges` | `[]` | Prefixes scanned for peers; ignored with `discovery.auto`; at most 65536 addresses total |
+| `discovery.ranges` | `[]` | Prefixes scanned for peers; ignored with `discovery.auto` |
 | `discovery.auto` | `false` | Use the connected subnet for discovery and allowlist |
 | `discovery.interval` | `60` | Seconds between discovery scans |
 | `discovery.timeout` | `1500` | Milliseconds allowed per probe |
@@ -134,17 +132,14 @@ Module assertions require a non-empty `discovery.ranges` or `discovery.auto = tr
 ## Limits and security
 
 - The cache has no user authentication. Any host inside `allowedClients` can read every path in the local store that the daemon can see. The allowlist is the access boundary, not a user credential.
-- Discovery ranges are capped at 65536 addresses. A scan range must be contained in an allowed client prefix.
 - There is no mutual TLS or client authentication. TLS server support exists through `tls.enable` and cert/key options, but the repository's README still lists TLS as outside scope, and peer probe clients accept self-signed certificates (`InsecureSkipVerify` for HTTPS upstreams). Treat TLS here as transport encryption without identity verification, not as a trust boundary.
 - The default public IP lookup uses a third-party service; choose `publicIpUrl` deliberately or leave `trustedNetworks` empty.
 - Running `exclusive = false` without signature checks can expose unverified upstream substituters. Enable signing and signature requirements, or keep exclusivity, outside temporary troubleshooting.
-- LAN peers are trusted by network membership, not by individual signature checks in the proxy. The module locks Nix signature enforcement off only when no signing key is configured, so a host using default settings trusts its local daemon. Configure `signingKeyFile`, `publicKey`, and `nix.settings.require-sigs` for stricter deployments.
+- LAN peers are trusted by network membership, not by individual signature checks in the proxy. Configure `signingKeyFile`, `publicKey`, and `nix.settings.require-sigs` for stricter deployments.
 - If `verifyFallbackSignatures` is true and no trusted public keys are configured, the daemon logs a warning and fallback narinfo verification will fail to find a trusted key.
-- Status and availability control endpoints answer only loopback requests; `ncd` cannot control a remote daemon over the network.
-- Pause and unpause state is runtime only and clears on reboot. `receive-only` and `always-enabled` are the persistent module options.
 - The daemon links Nix store libraries through an adapted C++ shim from nix-serve-ng; the BSD 3-clause notice for those files must be kept.
 - Windows and macOS are not supported.
-- Proxy wait and retry settings trade latency for resilience; keeping `proxy.wait` below the client's stalled-download timeout is important, and a probe timeout below normal Wi-Fi round-trip latency will evict healthy peers.
+- Keeping `proxy.wait` below the client's stalled-download timeout is important, and a probe timeout below normal Wi-Fi round-trip latency will evict healthy peers.
 
 ## Sources
 

@@ -10,7 +10,7 @@ The two Ojuny command line programs, `ojuny` and `ojuny-patches`: how they are i
 
 `ojuny` is the main imperative and status command. It wraps the tools that already own each feature, such as MangoWM (`mmsg`), Dux Modular Shell (`dms`), NetworkManager (`nmcli`), ModemManager (`mmcli`), BlueZ (`bluetoothctl`), `rfkill`, WirePlumber (`wpctl`), `playerctl`, `udisksctl`, `systemctl`, `loginctl`, `journalctl`, `sbctl`, `upower`, `wtype`, `ydotool`, `nix` and the host rebuild tooling. It does not store configuration and does not edit Nix files; persistent changes go through the settings GUI or `raw-settings`.
 
-`ojuny-patches` is the git-backed patch manager. It clones or updates patch repositories, reads their metadata and copies one patch module at a time into the local flake. It does not enable the patch or rebuild. The patch workflow is covered in its own chapter and in `man ojuny-patches`.
+`ojuny-patches` is the git-backed patch manager. Its lifecycle, dependencies and limits are on the `Patches` page in the `patches` module and in `man ojuny-patches`.
 
 ## Install
 
@@ -43,7 +43,6 @@ The version is injected by the package wrapper. `ojuny version` prints the same 
 - `dms` and `mmsg` come from the running desktop session, not from `ojuny-cli`. They are not on the login or SSH `PATH`. Commands that need them exit 3 with a session hint.
 - NetworkManager, ModemManager, BlueZ, PipeWire/WirePlumber, `playerctl`, `udisks2`, `upower`, systemd, `sbctl`, `wtype`, `ydotool`, `socat`, `jq`, `git`, `nix`, `nix-settings-gui` and the Ojuny screenshot helpers for the matching categories.
 - Power and session commands call `systemctl` and `loginctl`. Polkit may ask for authentication; running them from a root shell is not the supported context.
-- Disk and memory use are not measured.
 
 ## Invocation and options
 
@@ -114,7 +113,7 @@ The host is resolved from `--host` or `OJUNY_HOST` first. Otherwise the CLI eval
 | 5 | Validation failure |
 | 6 | Conflict |
 
-A missing backend command exits 3 rather than falling back to another tool. When a handler fails without printing anything, the CLI prints `ojuny: <command> failed (exit N)` to stderr and exits 4. Validation failures include missing flake or host, refusing destructive operations without root and unmatched settings pages. `ojuny-patches` documents 0, 2, 3, 5 and 6; its pattern conflicts and dependency cycles exit 6 and missing dependencies or invalid patches exit 5.
+A missing backend command exits 3 rather than falling back to another tool. When a handler fails without printing anything, the CLI prints `ojuny: <command> failed (exit N)` to stderr and exits 4. Validation failures include missing flake or host, refusing destructive operations without root and unmatched settings pages. `ojuny-patches` documents 0, 2, 3, 5 and 6; patch conflict and validation handling is on the `Patches` page in the `patches` module.
 
 ## JSON
 
@@ -215,7 +214,6 @@ systemctl --user enable --now ojuny-ipc.service
 
 - The core surface is implemented, but the owning repository marks install, build and live-session paths untested for this revision. Optional patch stacks such as Docker, Flatpak, libvirt and development are outside the core command set and are managed by their patch pages.
 - `dms` and `mmsg` exist only inside a running Mango and Dux session. A command that needs them fails with exit 3 outside that session.
-- Runtime commands are not configuration. A reload, logout or rebuild can discard them; use `ojuny settings` or `ojuny raw-settings` for persistent values.
 - The CLI never escalates to root. System mutations require prefixing `sudo`; unprivileged attempts fail with a sudo hint. Power and session commands depend on polkit and a user session.
 - `--dry-run` and `--verbose` are honored where a handler runs through the CLI executor. Some flake handlers call Nix directly and may still execute; check them before relying on a dry run.
 - No tagged release exists, so pin the repository commit when a stable reference is needed. Disk and memory use are not measured.

@@ -11,12 +11,12 @@ Build the attended Calamares ISO, boot it, complete each installer page, choose 
 - An `x86_64-linux` or `aarch64-linux` machine with Nix and flakes enabled. An `x86_64-linux` host builds `aarch64-linux` images through QEMU binfmt or a remote `aarch64` builder.
 - Network access for the build and for the online and discovery images at install time.
 - A target machine with at least 4 GB of RAM and a 30 GB disk. Partitioning is destructive.
-- An 8 GB USB key. Offline images are checked against 8,000,000,000 bytes.
+- An 8 GB USB key for offline images; size thresholds are on the `Offline and discovery images` page.
 - A backup of anything on the target disk.
 - For a custom template, a git URL and optionally an HTTPS token and branch.
-- A wired network connection for online and discovery installs. The installer has no Wi-Fi configuration step.
+- A wired network connection for online and discovery installs.
 
-The installer supports EFI with systemd-boot and BIOS with GRUB on `x86_64-linux`. An `aarch64-linux` image is UEFI-only and uses systemd-boot. On `x86_64-linux`, the firmware mode comes from the machine that boots the ISO.
+Firmware follows the shared EFI/BIOS rule on the `Install routes overview` page. On `x86_64-linux`, the firmware mode comes from the machine that boots the ISO.
 
 ## Build the ISO
 
@@ -41,7 +41,7 @@ nix build .#packages.aarch64-linux.ojuny-iso-discovery
 nix build .#packages.aarch64-linux.ojuny-iso-offline
 ```
 
-The image lands under `result/iso/*.iso`. The six ISO targets are separate per-architecture images, not a combined multi-architecture image. `aarch64-linux` artifact base names include `-aarch64-linux` and the output file name includes `-aarch64`; the `x86_64-linux` output names stay unchanged. Build time and image sizes for the online variants are not recorded.
+The image lands under `result/iso/*.iso`. ISO target naming and size thresholds are on the `Offline and discovery images` page. Build time and image sizes for the online variants are not recorded.
 
 Choose the offline image when the target has no wired connection. The offline image carries the full default system closure and the template's locked flake inputs. See [Offline and discovery images](offline-and-discovery.md) for its contents, size checks and network boundaries.
 
@@ -69,7 +69,7 @@ qemu-system-x86_64 \
   -display gtk,gl=on
 ```
 
-Add `-nic none` to test an offline image without network. The attended ISO has been booted with 4 GB RAM and two threads; no install time is measured. On `aarch64-linux` hosts, boot the aarch64 ISO with `qemu-system-aarch64` and AAVMF firmware; the ISO is UEFI-only.
+Add `-nic none` to test an offline image without network. The attended ISO has been booted with 4 GB RAM and two threads; no install time is measured. On `aarch64-linux` hosts, boot the aarch64 ISO with `qemu-system-aarch64` and AAVMF firmware.
 
 ## Installer pages
 
@@ -79,11 +79,11 @@ The page sequence is welcome, template, locale, keyboard, users, git origin, hom
 
 The template page chooses the bundled template or a prepared `ojuny-template` repository. A custom repository is the buddy-link flow: paste a repository link, keep that setup, and write your own user, hostname and hardware into the clone. The clone does not need to arrive pre-configured for this machine.
 
-The URL, optional HTTPS token and optional branch are entered here. An SSH clone uses your key and gets no credential helper. A custom repository must declare a `nixosConfigurations` host so the installer can find it; the host module is usually `modules/07-system/00-host.nix`, but any module following the flake contract works. The installer reads the host entry and writes the new account, hostname and hardware into the clone.
+The URL, optional HTTPS token and optional branch are entered here. An SSH clone uses your key and gets no credential helper. A custom repository must declare a `nixosConfigurations` host so the installer can find it; the host module is usually `modules/07-system/00-host.nix`, but any module following the flake contract works. See the `Flake module contract` page in the `core` module for the module contract and preparation applications. The installer reads the host entry and writes the new account, hostname and hardware into the clone.
 
 Shell setup is template-owned. The installer passes no login shell unless you select one; `ojuny-template` sets zsh by default, while `ojuny-minimal-template` leaves the shell out so NixOS uses bash.
 
-If the template exposes `prepare-repo` or `regenerate-hardware`, the installer runs those applications. A template with another shape needs its own applications or a matching ISO; omni-compatibility is not guaranteed. A clone or git setup failure stops the install with a blocking error. Close and reopen the installer, correct the template or origin page, and retry.
+If the template exposes `prepare-repo` or `regenerate-hardware`, the installer runs those applications; preparation fallback and omni-compatibility rules are on the `Flake module contract` page in the `core` module. A clone or git setup failure stops the install with a blocking error. Close and reopen the installer, correct the template or origin page, and retry.
 
 ### Users and git origin
 
@@ -93,27 +93,19 @@ The git origin page applies to the bundled template. Leave the URL empty to keep
 
 ### Partition page
 
-The partition page offers erase disk, replace a partition, and install alongside existing systems. Whole-disk erase destroys the selected disk. Alongside mode can shrink XFS, EXT4, BTRFS, f2fs and vfat partitions automatically. Ojuny does not resize NTFS, and the live ISO has neither `ntfs-3g` nor `ntfsresize`, so the installer cannot offer NTFS resizing. Shrink a Windows partition in Windows Disk Management before starting, and export the BitLocker recovery key first when BitLocker is enabled. The partition page shows this warning before the disk layout is chosen.
+The partition page offers erase disk, replace a partition, and install alongside existing systems. Whole-disk erase destroys the selected disk. Alongside mode can shrink XFS, EXT4, BTRFS, f2fs and vfat partitions automatically. The installer cannot resize NTFS; the partition page shows its warning before the disk layout is chosen. Windows shrinking, BitLocker, Windows-first order and ESP rationale are on the `Multiboot` page in the `multiboot` module.
 
-Install Windows first. Windows recreates the EFI system partition when it installs, so a Linux bootloader installed before Windows is removed. Do not resize the 200 MiB Windows ESP. The installer creates a 4 GiB Ojuny ESP in the replaced partition and leaves the Windows ESP unassigned. It rejects using the Windows ESP as the Ojuny boot partition. systemd-boot, rEFInd, the kernels, the initrds and the recovery UKI live on the Ojuny ESP.
+The installer creates a 4 GiB Ojuny ESP in the replaced partition, leaves the Windows ESP unassigned, and rejects using the Windows ESP as the Ojuny boot partition. systemd-boot, rEFInd, the kernels, the initrds and the recovery UKI live on the Ojuny ESP.
 
-The default root filesystem is ext4. btrfs, xfs and f2fs are available. An ESP-mounted `/boot` uses a recommended 4 GiB size. Every install mode (erase, replace, alongside) offers the same swap choice: none, swap without hibernate, or swap with hibernate. LUKS2 encryption is optional and covers the root partition.
-
-On `x86_64-linux`, BIOS installs use GRUB with a generated keyfile for encrypted boot. UEFI installs use systemd-boot. On `aarch64-linux`, only UEFI and systemd-boot are available.
+The default root filesystem is ext4. btrfs, xfs and f2fs are available. An ESP-mounted `/boot` uses a recommended 4 GiB size. Every install mode (erase, replace, alongside) offers the same swap choice: none, swap without hibernate, or swap with hibernate. LUKS2 encryption is optional and covers the root partition. Shared swap, LUKS2 and firmware rules are on the `Install routes overview` page.
 
 If another internal ESP or operating system would not be visible to systemd-boot, the installer scans internal drives and enables the optional rEFInd "Other systems" helper. The installed system also enables the recovery UKI by default, building a signed recovery image on the Ojuny ESP and adding an `Ojuny Recovery` firmware entry. The Recovery settings page can turn it off.
 
 ### Home page
 
-The home page optionally uses a second drive as `/home`:
+The home page optionally uses a second drive as `/home` with the shared `none`, `reformat` and `existing` modes; shared home drive and LUKS rules are on the `Install routes overview` page. On this route `Encrypt home` wraps a reformatted partition in LUKS2, and an existing `crypto_LUKS` partition is opened with its passphrase.
 
-- `none` keeps `/home` on the root filesystem. This is the default.
-- `reformat` destroys the selected whole disk, writes one GPT partition and formats it as ext4, btrfs, xfs or f2fs. `Encrypt home` optionally wraps that partition in LUKS2.
-- `existing` mounts an existing ext4, btrfs, xfs or f2fs partition without formatting it, or opens an existing `crypto_LUKS` partition with its passphrase.
-
-For a reformatted home with plain root, encryption requires a home passphrase. With encrypted root, the home drive reuses the root passphrase so one key unlocks both. With an existing LUKS home and encrypted root, the entered passphrase opens the partition; if it differs from the root passphrase, the installer adds the root passphrase as a second key using a temporary mode-0600 key file that is deleted immediately. The boot passphrase is prompted by initrd; no persistent keyfile is written.
-
-The installer mounts the home drive before hardware generation, so the generated hardware module records `fileSystems."/home"`. It renames a single existing top-level user directory to the primary account and recursively sets ownership to `1000:100`. vfat and NTFS home partitions are rejected because they cannot carry POSIX ownership. The page is disabled when the partition page already reuses a `/home` partition, and using the target disk, live medium, mounted devices, removable or USB media, or the ESP as the home drive is refused.
+The page is disabled when the partition page already reuses a `/home` partition. Ownership normalization and refusal filters follow the shared rules on the overview page.
 
 ### Install step and resource guard
 
@@ -125,7 +117,7 @@ Progress is item completion, not elapsed time. Calamares counts unique install i
 
 ## After the install
 
-Remove the USB key and reboot. Log in with the account from the users page. The configuration is a git repository at `~/repos/nix-flake` (or the clone-relative path selected by the template). Generated files follow the template module contract, so in the desktop template they are under `modules/07-system/` and `modules/01-users/`; another template can place them elsewhere.
+Remove the USB key and reboot. Log in with the account from the users page. The configuration is a git repository at the installed flake location from `ojuny.repoPath`, usually `~/repos/nix-flake` unless the template or settings select another clone-relative path; see the `Flake module contract` page in the `core` module. Generated files follow the flake contract, so in the desktop template they are under `modules/07-system/` and `modules/01-users/`; another template can place them elsewhere.
 
 Verify the generated files and repository:
 
@@ -141,7 +133,7 @@ ls ~/ojuny-install.log
 
 Expected: the generated modules exist, the host is registered, a bundled install has one commit, and a prepared install keeps the fork history plus a hardware regeneration commit. A remote appears only if you entered an origin, and a prepared clone keeps its own remote. The repository does not record a full attended run, so treat these checks as the expected shape rather than a verified transcript.
 
-On UEFI, the installer restores the firmware boot order captured before `nixos-install`, then inserts `Linux Boot Manager` above the first internal entry. This cancels the one-time move to the top done by `bootctl install`, so external entries keep their positions.
+On UEFI, the installer saves the firmware boot order before `nixos-install`, restores it afterwards, and inserts `Linux Boot Manager` above the first internal entry; see the `Recovery` page in the `recovery` module for the shared boot-order rule.
 
 To evaluate the flake after first boot, use `ojuny flake validate` or a boot-mode rebuild:
 
@@ -149,29 +141,23 @@ To evaluate the flake after first boot, use `ojuny flake validate` or a boot-mod
 sudo ojuny rebuild boot
 ```
 
-`sudo ojuny rebuild boot` builds the configuration and makes the new generation the boot default. Use `sudo ojuny rebuild` to switch the running system immediately.
+Use `sudo ojuny rebuild` to switch the running system immediately. See the `Build and rebuild` page in the `cli` module for rebuild command semantics.
 
 ## If it fails
 
 - `could not clone the prepared template repository <url>` means the URL, token or branch is wrong, or the machine has no route to the host. The install stops before any system is written. Reopen the installer, correct the template page and retry.
 - `could not read the hostname from the prepared repository` means the repository has no `nixosConfigurations` entry or the expected host declaration. Add the host entry to the fork or use the bundled template.
 - `could not finish the git setup` means the origin remote or token failed after the system was installed. The installer stops rather than leaving a half-configured repository. Correct the page and retry, or set the remote by hand after first boot.
-- A template preparation application failure stops at the preparation step. A custom template without the expected host, user or hardware modules needs its own `prepare-repo` and `regenerate-hardware` applications.
+- A template preparation application failure stops at the preparation step; preparation fallback rules are on the `Flake module contract` page in the `core` module.
 - A resource guard abort terminates the build group and shows an error in Calamares with the reason in `/tmp/ojuny-install.log`. Free space on the target, or reduce the template closure.
 - If the live session starts but the installer window does not, reopen it from the `Install Ojuny` entry. If the machine boots to firmware settings instead of the ISO, check the boot order and write the key again.
-- If the installed system does not boot, check the firmware mode against the machine and confirm the boot partition layout. An EFI image on a BIOS-only machine, or the reverse, cannot boot.
+- If the installed system does not boot, check the firmware mode against the machine and the shared firmware rule on the `Install routes overview` page, and confirm the boot partition layout.
 
 ## Limits
 
 - No attended run has been completed at this revision, in QEMU or on hardware. Install time, the exact Calamares screen layout, and the installed system's first boot are not measured.
-- BIOS is supported only on `x86_64-linux`. `aarch64-linux` is UEFI-only.
-- The online and discovery images need network access at install time. The offline image covers the default full system; unusual hardware modules, out-of-tree drivers, optional patches and custom template paths absent from the live store can still need network or a cache.
-- There is no Wi-Fi configuration step in the installer. Use a wired connection for an online or discovery install.
-- Secure Boot is not enabled by the installer. It is an optional post-install step on UEFI systems that already boot with systemd-boot.
-- NTFS is never resized. XFS, EXT4, BTRFS, f2fs and vfat can be shrunk in alongside mode.
-- A second `/home` drive is a single whole disk or a single existing partition. There is no home RAID, LVM, ZFS or multi-device btrfs. vfat and NTFS home partitions are rejected.
-- LUKS2 is offered for the root partition and the optional home drive; the attended sources do not describe swap encryption.
-- The live, discovery and offline ISOs import `nixos/debug.nix`, a temporary SSH and troubleshooting probe. It is documented to be removed before release.
+
+Shared install rules and limits, including BIOS/firmware, target-disk filters, swap, LUKS2, offline coverage, the second `/home` drive shape, Secure Boot and the temporary `nixos/debug.nix` probe, are on the `Install routes overview` page.
 
 ## Sources
 

@@ -100,7 +100,8 @@ extra TCP and UDP ports. Ports are also derived from the service registry:
 - `proxy` services use Caddy on 80 and 443.
 - `local` services are not opened.
 - DNS always opens 53.
-- `nix-connect` opens its information and control ports and the SSH port.
+- `nix-connect` opens its configured information, control and SSH ports;
+  defaults are on `nix-connect` in `nix-connect`.
 - Enabled VPN opens its UDP listen port and trusts the WireGuard interface.
 - NFS and SFTP have their own firewall rules when enabled.
 
@@ -144,6 +145,7 @@ network is used. The template does not create a port forward.
 | 80, 443 | Caddy reverse proxy |
 | 3000 | Hydra |
 | 3002 | Grafana |
+| 3306 | MariaDB, local |
 | 3893 | OpenLDAP, loopback only |
 | 5000 | `nix-serve-ng` |
 | 5055 | `nix-cache-discovery` |
@@ -161,6 +163,7 @@ network is used. The template does not create a port forward.
 | 8787 | `nix-web-gui` |
 | 8789 | CVE scanner, loopback only |
 | 8888 | WireGuard portal, loopback only |
+| 9090 | Prometheus |
 | 9980 | Collabora internal |
 | 51820/UDP | WireGuard |
 
@@ -169,7 +172,6 @@ network is used. The template does not create a port forward.
 - DNS records are only as stable as the configured address; DHCP needs an
   explicit `ojuny.dns.address`.
 - Internal vhosts are plain HTTP; HTTPS is only automatic for public vhosts.
-- No automatic port forwarding for VPN, no HA or public multi-tenant hosting.
 - The repository `docs/network.md` describes an earlier static WireGuard key
   and peer-table shape. The current source uses the LDAP-backed wg-portal
   container and generates its configuration.

@@ -4,9 +4,11 @@
 
 ## What this covers
 
-The model coverage table, its states and GPU ownership rules, the reference x86
-parity notes, and the supported graphics matrix for CPU generation, display
-targets, hybrid GPUs and compute accelerators.
+The model coverage table and states, the GPU ownership entries, the reference
+x86 parity notes, and the supported graphics matrix for CPU generation, display
+targets, hybrid GPUs and compute accelerators. The shared detection, selection
+and managed-GPU mechanism is on the `Hardware configuration` page in the
+`hardware` module.
 
 ## Coverage table
 
@@ -29,14 +31,15 @@ are selected for specific layouts. States are:
 | `unmatched` | No row matched the detected machine. |
 
 The code has no separate `unverified` value; a profile that has not been
-verified is marked `untested`. No row is currently `tested`: 143 rows are
-`untested` and 2 are `unsupported`, the Samsung NP900X3C and Toshiba Satellite.
-The maintainer test hardware is the Microsoft Surface Go and the Lenovo
-ThinkPad X1 Carbon, but no build was recorded for this pass.
+verified is marked `untested`. Of the 145 rows, 143 are `untested` and 2 are
+`unsupported`, the Samsung NP900X3C and Toshiba Satellite. The maintainer test
+hardware is the Microsoft Surface Go and the Lenovo ThinkPad X1 Carbon, but no
+build was recorded for this pass.
 
-Matching uses the lowercased `smbios.system.product` or
-`smbios.system.version`, gated by a vendor alias derived from
-`smbios.system.manufacturer`. Vendors with rows include:
+Rows match the lowercased `smbios.system.product` or `smbios.system.version`,
+gated by a vendor alias derived from `smbios.system.manufacturer`; the matching
+rules are on the `Hardware configuration` page in the `hardware` module. Vendors
+with rows include:
 
 - Apple MacBook Pro, MacBook Air 7/8/9 and Mac mini.
 - ASUS ROG Strix, ROG Zephyrus, ROG Flow, ROG Ally, ProArt PX13, Pro WS X570,
@@ -58,10 +61,9 @@ Matching uses the lowercased `smbios.system.product` or
   14, Slimbook Hero, StarLabs StarLite, System76 Gaze/Galago/Darter/Thelio with
   a catch-all System76 row, Tuxedo models and Xiaomi RedmiBook 15 and 16.
 
-The Ojuny-owned `ojuny-` profiles are `ojuny-asus-expertbook-b9406`,
-`ojuny-asus-zenbook-ux5406aa`, `ojuny-asus-rog-z13-gz302` and
-`ojuny-lenovo-yoga-pro-7-14iah10`. They import local modules through
-`self.modules.nixos.<slug>` instead of the `nixos-hardware` input.
+The Ojuny-owned `ojuny-` profiles in the table are listed with their quirks
+under Device quirks on the `Hardware configuration` page in the `hardware`
+module.
 
 ### Reference x86 parity
 
@@ -83,17 +85,15 @@ predicates with Ojuny profiles. The summary at this commit is:
 - Generic Intel laptops are blocked because thermald, lpmd, SOF, IPU7, Wi-Fi 7
   EHT and FRED are not applied outside a model profile.
 
-### GPU ownership
+### GPU ownership entries
 
-`gpuProfiles` in the same module has 42 entries. A profile entry with `owns =
-true` imports its own video drivers, PRIME bus IDs and VA-API packages. The
-Graphics backend then stops emitting those definitions so the upstream module
-owns them without a priority conflict.
+`gpuProfiles` in the same module has 42 entries. The entries and their variants
+determine which profile owns GPU settings and which variant slug applies to a
+given layout; the selection mechanism and managed behavior are on the `Hardware
+configuration` page in the `hardware` module.
 
 A profile can split into GPU variants. Each variant names a layout and
-optionally a replacement profile slug. Automatic selection uses the variant
-whose layout matches the detected layout, falling back to the first variant.
-For example:
+optionally a replacement profile slug. Examples:
 
 - `asus-ally-rc71l` uses the `amd` layout.
 - `asus-flow-gv302x-amdgpu` uses `asus-flow-gv302x-nvidia` when the detected
@@ -105,37 +105,13 @@ For example:
 - `lenovo-yoga-7-14ARH7-amdgpu` uses `lenovo-yoga-7-14ARH7-nvidia` for a
   hybrid layout.
 
-The Graphics page target `auto` reads `hardware.graphics_card` from the facter
-report. The key is optional. A machine without a classifiable PCI display
-controller resolves to `unknown`, then to `none` on the Graphics page. When a
-profile owns the GPU settings, the profile page marks them managed. The
-template still emits non-managed graphics settings at default priority, so a
-profile definition wins even when the model is absent from `gpuProfiles`; the
-table selects the layout and managed state, not package ownership correctness.
-The concrete targets remain manual overrides.
-
-Intel GPUs with a pre-Broadwell PCI device ID select i965 VA-API and software GL
-automatically, with or without a matching profile.
-
 ## Supported hardware matrix
 
-The matrix describes configurations the Graphics page can set up and the
-combinations outside the supported desktop paths. It is not a test report.
-
-### Automatic selection and performance
-
-The Graphics page defaults to `auto`. When a selected `nixos-hardware` profile
-owns the GPU, the template's manual driver, PRIME and bus ID controls do not
-take effect. Intel and AMD microcode updates are both enabled.
-
-The Performance group has two independent switches:
-
-- **Disable Visual Effects** forces off mango and DMS blur, shadows,
-  transparency and elevation.
-- **Disable Animations** forces off mango animations and DMS animation
-  durations.
-
-Border rounding and gaps stay unchanged.
+GPU selection, microcode and the Performance switches are documented on the
+`Graphics` page in the `graphics` module and the `Hardware configuration` page
+in the `hardware` module. The matrix below describes configurations the Graphics
+page can set up and the combinations outside the supported desktop paths. It is
+not a test report.
 
 ### CPU support
 

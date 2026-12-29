@@ -6,14 +6,7 @@
 
 The top-level `ojuny` commands, every category and its commands, bare-category defaults, the `ojuny-patches` command set, and how to discover and complete commands. The man pages carry the full option and environment reference; this page is the map, not a replacement for `man ojuny` and `man ojuny-patches`.
 
-Check the installed binaries:
-
-```console
-$ ojuny --version
-ojuny 0.1.0
-$ ojuny-patches --version
-ojuny-patches 0.1.0
-```
+The `ojuny CLI` page in this module covers installation, versions, and the shared exit-code, JSON, and discovery rules.
 
 ## Discovering commands
 
@@ -79,7 +72,7 @@ A bare category runs its default. Use the category name; the only category alias
 | `modem` | `status [modem]`, `list`, `enable <modem>`, `disable <modem>`, `connect <modem> <apn>`, `disconnect <modem>` | Prints modem status through `mmcli`. |
 | `bluetooth` | `status`, `list`, `scan [on\|off]`, `power [on\|off]`, `pair <mac>`, `connect <mac>`, `disconnect <mac>`, `trust <mac>`, `remove <mac>` | Prints adapter status. `remove` is marked destructive. |
 | `radio` | `list`, `wifi [on\|off]`, `bluetooth [on\|off]` | Lists radios through `rfkill`. |
-| `vpn` | `status`, `list`, `up <name>`, `down <name>`, `import <file> [--dir <path>]` | Prints active VPNs. `import` copies a `.conf` into the WireGuard watch directory: `--dir`, `OJUNY_WIREGUARD_DIR`, `ojuny.vpn.wireguard.directory`, then `~/.config/ojuny/wireguard`. |
+| `vpn` | `status`, `list`, `up <name>`, `down <name>`, `import <file> [--dir <path>]` | Prints active VPNs. `import` copies a `.conf` into the WireGuard watch directory; directory precedence is on the `Networking` page in the `networking` module. |
 | `disk` | `list`, `mount <device>`, `unmount <device>`, `eject <device>` | Lists block devices. Mount, unmount and eject use `udisksctl`; `eject` is destructive. |
 | `system` | `status`, `battery`, `lock`, `logout`, `suspend`, `hibernate`, `reboot`, `shutdown` | Prints a system summary. Power and session actions use `loginctl` and `systemctl`; logout, reboot and shutdown are destructive. |
 | `input` | `type <text>`, `key <combo>`, `click [left\|right\|middle]`, `move <x> <y>`, `scroll <up\|down\|left\|right> [amount]` | Requires a subcommand. Typing and keys use `wtype`; pointer actions use `ydotool`. |
@@ -100,43 +93,29 @@ Classes and destructive flags are visible in `ojuny commands --json` and in `oju
 
 ## `ojuny-patches` commands
 
-`ojuny-patches` accepts `--flake <path>` to override the local repository, `--yes` to skip prompts, and `-h`/`--help` and `-V`/`--version`. It refuses to run as root or under `sudo` and exits 2, because the flake and configuration belong to the invoking user.
+`ojuny-patches` accepts `--flake <path>` to override the local repository, `--yes` to skip prompts, and `-h`/`--help` and `-V`/`--version`. User and root rules are on the `Patches` page in the `patches` module.
 
 | Command | Usage | Behavior |
 | --- | --- | --- |
 | `sync` | `sync [repo]` | Clone missing repositories or run a fast-forward pull on existing ones. `repo` matches a URL or cache directory name. Uses a cache lock. |
 | `list` | `list available\|installed` | Print aligned `ID`, `NAME` and `SOURCE` or `STATUS` columns. `available` reads synced repository caches; `installed` reads `patch-*.nix` in the local patch directory. |
-| `configure` | `configure <local_repository\|patch_directory> <value>` | Persist one path setting in `$XDG_CONFIG_HOME/ojuny/patches.conf`. |
-| `repo` | `repo list\|add <url>\|remove <url>` | Manage the repository list in `$XDG_CONFIG_HOME/ojuny/repos.list`. Adding an existing URL exits 6; removing prompts and deletes its cache. |
-| `install` | `install <pattern>` | Copy one module and its missing dependencies into the flake and stage it with `git add`. Does not enable or rebuild. |
-| `remove` | `remove <pattern>` | Confirm, delete the installed module and stage the removal. |
-| `info` | `info <pattern>` | Print metadata, repository, commit, patch path and install state. |
-| `reinstall` | `reinstall <pattern>` | Remove an installed copy and install it from the registry again. |
+| `configure` | `configure <local_repository\|patch_directory> <value>` | Persist one path setting in `$XDG_CONFIG_HOME/ojuny/patches.conf`; an empty value exits 2. |
+| `repo` | `repo list\|add <url>\|remove <url>` | Manage the repository list in `$XDG_CONFIG_HOME/ojuny/repos.list`. Whitespace is rejected with exit 2, an existing URL exits 6, and removing prompts, deletes its cache, and leaves installed patches in place. |
+| `install` | `install <pattern>` | Install a registry patch and its missing dependencies; lifecycle rules are on the `Patches` page in the `patches` module. |
+| `remove` | `remove <pattern>` | Remove an installed patch; safe removal order is on the `Patches` page in the `patches` module. |
+| `info` | `info <pattern>` | Print metadata, repository, commit, patch path and install state for a registry match, or basic facts for an installed-only file. |
+| `reinstall` | `reinstall <pattern>` | Reinstall an installed patch from the registry; see the `Patches` page in the `patches` module. |
 
-A pattern can be an exact ID, an ID without the `patch-` prefix, or a case-insensitive extended regular expression matched against both the full ID and the unprefixed name. Several matches print the candidates and exit 6. Dependency IDs are always exact. The patch lifecycle, dependencies, repository layout, module shape and security notes are covered in the Patches chapter and `man ojuny-patches`.
+A pattern can be an exact ID, an ID without the `patch-` prefix, or a case-insensitive extended regular expression matched against both the full ID and the unprefixed name. Several matches print the candidates and exit 6. The patch lifecycle, dependencies, repository layout, module shape and security notes are covered in the Patches chapter and `man ojuny-patches`.
 
 ## Exit codes and output
 
-Both programs share the exit-code vocabulary:
-
-| Code | Meaning |
-| ---: | --- |
-| 0 | Success |
-| 2 | Usage error |
-| 3 | Missing dependency |
-| 4 | Backend failure (`ojuny`; `ojuny-patches` does not list it in its man page) |
-| 5 | Validation failure |
-| 6 | Conflict or dependency cycle |
-
-`--json` emits one document on stdout; details and examples are in [ojuny CLI](ojuny.md). Human output uses aligned tables and color on a TTY unless `--no-color`, `NO_COLOR` or `CLICOLOR=0` disables it. Backend failures with no stdout print `ojuny: <command> failed (exit N)` to stderr.
+Both programs use the shared exit-code vocabulary and JSON envelope documented on the `ojuny CLI` page in this module. Human output uses aligned tables and color on a TTY unless `--no-color`, `NO_COLOR` or `CLICOLOR=0` disables it. Patch conflict and validation handling is on the `Patches` page in the `patches` module.
 
 ## Limits
 
 - The implemented surface is what the installed 0.1.0 binary lists. Older notes that name a category or command absent from `ojuny help` describe a different revision or a designed command that is not implemented.
-- Optional patch stacks such as Flatpak, Docker, libvirt and development are not part of the core `ojuny` categories. Manage them through their patch pages.
-- DMS session commands require a running Mango and Dux session. Power, service and session commands can prompt through polkit and are not meant for a root shell.
-- `ojuny-patches` copies files only. It never enables a patch, verifies a patch review, or rebuilds; those remain explicit steps.
-- No tagged release exists. Pin a commit when the command surface must be stable. Disk and memory use are not measured.
+- Patch copy, enable, remove and third-party stack limits are on the `Patches` page in the `patches` module.
 
 ## Sources
 

@@ -35,29 +35,22 @@ Additional checks listed in the repository:
 ## Upgrades
 
 Update with `nix-connect` from a paired administration device, or update the
-flake inputs and rebuild locally:
+flake inputs and apply locally:
 
 ```console
 nix flake update
 sudo ojuny rebuild
 ```
 
-`sudo ojuny rebuild` uses the absolute `/etc/ojuny/flake-path`. The flake lock
-is the snapshot. The server is a rolling flake; a rebuild activates a new
-generation.
+The flake lock is the snapshot. Rebuild behavior is on `Build and rebuild` in
+`cli`.
 
 ## Rollback
 
-NixOS generations are complete bootable systems. Select an older generation
-at the bootloader, or use the Ojuny CLI:
-
-```console
-sudo ojuny rebuild rollback <generation>
-```
-
-`nix-connect` uses deploy-rs magic rollback for remote updates. A failed
-activation that is not confirmed is rolled back according to the magic
-rollback mode. After any rollback, check the Hydra database and services before
+Generic generation rollback is on `Lifecycle operations` in `lifecycle`;
+rollback commands and modes are on `Build and rebuild` in `cli`. `nix-connect`
+uses deploy-rs magic rollback for remote updates; see `nix-connect` in
+`nix-connect`. After any rollback, check the Hydra database and services before
 starting new builds.
 
 ## Backups and restore
@@ -89,9 +82,8 @@ hostname after restore.
 
 ## Garbage collection and store health
 
-`nix.gc` runs on the schedule set on the System page and deletes generations
-older than 30 days by default. The System page also controls automatic store
-optimisation.
+Garbage collection and automatic store optimisation are configured on the
+System page described on `CI server settings` in `ci-server`.
 
 Store repair is targeted:
 
@@ -198,10 +190,8 @@ Bootstrap warning: `boot.binfmt.emulatedSystems = [ "aarch64-linux" ]` is
 always configured so the first generation only registers emulation. Leave
 `ci.jobs.systems.aarch64.enable = false` for that first generation, then enable
 it for the next generation so the aarch64 VM closure can be built under QEMU
-user emulation. Expect the first build to be much slower. If aarch64 jobs stay
-queued, check `hydra-queue-runner`, `ss -ltn '( sport = :50051 )'`, and the
-guest journal for `10.0.2.2:50051`. The guest uses the host store read-only plus
-a writable overlay.
+user emulation. If aarch64 jobs stay queued, check `hydra-queue-runner`,
+`ss -ltn '( sport = :50051 )'`, and the guest journal for `10.0.2.2:50051`.
 
 If the queue runner gRPC socket changes address during activation, systemd may
 mark `hydra-queue-runner-grpc.socket` not functional and the queue runner can
@@ -230,20 +220,18 @@ journalctl -u nix-connect
 ### Hydra does not start
 
 Check `systemctl status hydra-server` and
-`journalctl -u hydra-server -u postgresql`. Confirm PostgreSQL is running and
-the Hydra database exists. If PostgreSQL reports
-`remaining connection slots are reserved for roles with the SUPERUSER attribute`,
-inspect `pg_stat_activity` and restart PostgreSQL and Hydra if connections have
-leaked; the server raises `max_connections` to 200 with 10 superuser-reserved
-slots and limits the Hydra web server to 10 workers.
+`journalctl -u hydra-server -u postgresql`; confirm PostgreSQL is running and
+the Hydra database exists. On a reserved-superuser connection error, inspect
+`pg_stat_activity` and restart PostgreSQL and Hydra if connections leaked;
+connection and worker limits are on the Hydra page of `CI server settings` in
+`ci-server`.
 
 ### Builds stay queued
 
-Check `systemctl status hydra-builder`,
-`journalctl -u hydra-builder -u hydra-queue-runner`. The Hydra architecture
-builds only through a builder agent. The server runs one local builder, which
-admits jobs while CPU and memory PSI stay below its thresholds. If PSI is
-unavailable it falls back to `load1Threshold`. Check the queue with
+Check `systemctl status hydra-builder` and
+`journalctl -u hydra-builder -u hydra-queue-runner`. Hydra builds only through
+a builder agent; the server runs one local builder. Builder limits are on the
+Builder page of `CI server settings` in `ci-server`. Check the queue with
 `ojuny-hydra-queue-health 6` and the reaper timer.
 
 ### The jobset does not appear or is stale
@@ -251,57 +239,48 @@ unavailable it falls back to `load1Threshold`. Check the queue with
 Check `systemctl status ojuny-ci-jobsets` and its journal. The service creates
 the admin user, the `ojuny` project and the declarative jobset. A failing
 `hydra-create-user` is a warning; a failing `psql` or
-`hydra-prepare-declarative-jobset` is an error. The timer refreshes daily;
-trigger it manually with `sudo systemctl start ojuny-ci-jobsets`.
+`hydra-prepare-declarative-jobset` is an error. Trigger it manually with
+`sudo systemctl start ojuny-ci-jobsets`.
 
 ### Cache is not discovered
 
-- Confirm `ci.cache.port` is the same on every host.
-- Confirm hosts share a subnet or match `ci.cache.discovery.ranges`.
-- Confirm `ci.cache.openFirewall` is on. The network module does not open the
-  cache port; only `nix-cache-discovery` does.
-- Check `curl http://<host>:5055/nix-cache-info` from a peer.
+Check `systemctl status nix-cache-discovery` and
+`curl http://<host>:5055/nix-cache-info` from a peer. Configuration is on
+`CI server settings` in `ci-server`; discovery behavior and limits are on
+`nix-cache-discovery` in `nix-cache-discovery`.
 
 ### A mount fails
 
-Check `device`, `fsType` and `options`. Network filesystems need `_netdev`.
-The module rejects network filesystems on `/nix`, `/var/lib/postgresql` and
-`/var/lib/hydra`; keep those on local block storage. GlusterFS, NFS, SMB/cifs
-and local disk examples are in the repository `examples/` directory.
+Validation and examples are on the Storage page of `CI server settings` in
+`ci-server`; generic mount failure checks are on `Storage and mounts` in
+`storage`.
 
 ### Settings do not appear in the GUI
 
-The `@option` comment must sit above an assignment in a plain attribute set or
-a `lib.mkIf` set. It cannot be inside `lib.mkMerge`, a list, `map` or `forEach`.
-The options-coverage check catches misplaced annotations.
+Check annotation placement on `CI server settings` in `ci-server`; annotation
+rules are on `Menu and option annotations` in `settings-menu`.
 
 ### The web GUI does not answer
 
-Check `systemctl status nix-web-gui` and its journal. The listener is
-`0.0.0.0:8787` by default and the port opens on `ci.network.interface` by
-default. If it does not answer, check `ci.network.interface` and the Web UI
-settings page. For loopback-only access set `listenAddress = "127.0.0.1"`,
-`allowRemote = false` and `openFirewall = false`, then use an SSH tunnel. PAM
-login uses the main account password; a locked password hash cannot sign in.
+Check `systemctl status nix-web-gui` and its journal. Listener, firewall and
+interface settings are on `CI server settings` in `ci-server`; login and
+session behavior are on `nix-web-gui` in `nix-web-gui`.
 
 ### nix-connect does not see the target
 
-Check `systemctl status nix-connect` and its journal. Confirm the information
-and control ports are open on `ci.network.interface`, discovery ranges match
-the LAN, and both devices are paired. The target must run the daemon; a live
-target boots it from the deploytarget ISO.
+Check `systemctl status nix-connect` and its journal; confirm firewall ports,
+discovery ranges, and pairing on `CI server settings` in `ci-server`.
+Discovery and deploy target behavior are on `nix-connect` in `nix-connect`.
 
 ### nix-connect install fails
 
-Confirm the target is discovered and paired, the public fork URL and branch are
-reachable from the target, the selected disk and host attribute are correct,
-and the target has a wheel account or the live account has passwordless sudo
-for the consent gate.
+Confirm the target is discovered and paired, the fork URL and branch are
+reachable from the target, the disk and host attribute are correct, and the
+target has a wheel account or the live account has passwordless sudo. Install
+and consent behavior are on `nix-connect` in `nix-connect`.
 
 ## Limits
 
-- Hydra, cache and web GUI are LAN-only by default. A public Hydra requires a
-  TLS reverse proxy and extra hardening, which are out of scope.
 - Backups and restore are manual; no scheduled database or artifact backup is
   included.
 - Store heal is targeted to paths named in logs and recent evaluation errors;
@@ -310,9 +289,10 @@ for the consent gate.
 - The queue reaper cancels builds that are no longer current and old; it does
   not fix a broken builder or database.
 - The aarch64 guest runs under TCG and is much slower than native hardware.
-- The unverified runtime paths listed in [CI server template](overview.md) have
-  not been exercised end to end.
-- No auto-update, no multi-server failover, and no automatic port forwarding.
+- No automatic port forwarding.
+
+Template and settings limits are on `CI server template` and `CI server
+settings` in `ci-server`.
 
 ## Sources
 

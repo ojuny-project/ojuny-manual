@@ -249,12 +249,9 @@ An `@option` comment needs a literal assignment to annotate. Values inside freef
 
 ## Limits
 
-- An annotation cannot create an option; declare the option in a module's top-level `options` attribute.
 - Dynamic attribute names (`${...}`) and non-literal keys are not addressable and produce no control.
 - A value wrapped in `let`, `with`, or parentheses is peeled for detection and preserved on write; a value wrapped in a function call is not rewritten.
-- An annotation inside `lib.mkMerge`, a list literal, `map`, `forEach`, `lib.optionalAttrs`, or an annotated `lib.mkIf` body is dropped. Move the assignment into a plain set rather than changing the scanner.
 - Custom widgets own their data. `facter` and `docker` expect literal shapes; the menu editor only reads and writes `desktop.ojuny.dankMenu.menu` and never removes extra entries merged at build time.
-- A control hidden by `visibleWhen` is not written on save.
 - No live window session with these markers is recorded for this manual page.
 
 ## Sources

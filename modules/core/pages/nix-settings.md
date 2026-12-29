@@ -25,11 +25,11 @@ The menu comment notes that GUI Nix calls and the printed rebuild command pass `
 
 The shipped substituters are `https://cache.nixos.org/` and `https://nix-cache.duxlabs.dev`, with the same list under trusted substituters. Trusted public keys are `cache.nixos.org-1` and `dux-1` with the full key material. The **Substituters** list is hidden while **Use only the LAN cache** is on, because the local LAN cache daemon replaces the substituter list and fetches missing paths from upstream itself.
 
-When the LAN cache runs in exclusive mode, `services.nix-cache-discovery.fallbackSubstituters` lists the upstream caches it consults after the local store and LAN peers: `https://cache.nixos.org` and `https://nix-cache.duxlabs.dev`. **Verify fallback signatures** (`verifyFallbackSignatures`, default `true`) verifies narinfo signatures from those fallbacks before proxying them.
+When the LAN cache runs in exclusive mode, `services.nix-cache-discovery.fallbackSubstituters` lists the upstream caches it consults after the local store and LAN peers: `https://cache.nixos.org` and `https://nix-cache.duxlabs.dev`. **Verify fallback signatures** (`verifyFallbackSignatures`, default `true`) verifies narinfo signatures from those fallbacks before proxying them. The `nix-cache-discovery` page in the `nix-cache-discovery` module covers daemon behavior, option meanings, and security limits.
 
 ## LAN cache
 
-The LAN cache shares built store paths with other devices on the LAN and uses their caches. It is off by default.
+The template exposes the LAN cache on the Nix settings page. It is off by default; the table lists the template defaults, not the service defaults.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ The LAN cache shares built store paths with other devices on the LAN and uses th
 
 **LAN remote builders** (`services.nix-builder-discovery`) are off by default. When enabled, **Act as a builder for others** and **Use other devices as builders** both default to `ask`, with `allow` and `deny` as alternatives. The service detects the LAN subnet automatically by default and accepts fixed ranges when automatic detection is off. Advanced controls set whether to wait for a busy builder (`waitForBuilders`, default `false`), the concurrent remote job count (`maxConnections`, default 1, range 1 to 16), and an optional builder cache URL (`cacheURL`, empty for direct transfer). The first build opens an approval on both machines.
 
-**Device management** (`services.nix-connect`) is also off by default. Its registration repository is `path:${environment.variables.OJUNY_REPO_PATH}` and its host is `networking.hostName`. When enabled, the GUI is on, the information port is 5060, the control port is 5061, the LAN firewall is opened, automatic subnet detection is on, the discovery interval is 600 seconds, and fixed discovery ranges default to `192.168.0.0/16`. Enabling `nix-connect` requires `ojuny.primaryUser` to name the primary account; the configuration backend asserts this.
+**Device management** (`services.nix-connect`) is also off by default. Its registration repository is `path:${environment.variables.OJUNY_REPO_PATH}` and its host is `networking.hostName`. When enabled, the GUI is on, the information port is 5060, the control port is 5061, the LAN firewall is opened, automatic subnet detection is on, the discovery interval is 600 seconds, and fixed discovery ranges default to `192.168.0.0/16`. Enabling `nix-connect` requires `ojuny.primaryUser`; see the `Users and accounts` page in the `users` module for primary-user resolution and the assertion.
 
 ## Build jobs and daemon limits
 
@@ -88,28 +88,16 @@ The package sources for these tools are chosen by the Binaries group on [System 
 
 ## nix-settings-gui integration
 
-`nix-settings-gui` is enabled on the Updates page (`services.nix-settings-gui.enable = true`). Its integration defaults are declared in `modules/02-core/10-updates.nix` and are advanced options under `services.nix-settings-gui.integration.*`:
+`nix-settings-gui` is enabled on the Updates page (`services.nix-settings-gui.enable = true`). Its integration defaults are declared in `modules/02-core/10-updates.nix` under `services.nix-settings-gui.integration.*` and written to `/etc/nix-settings-gui/integration.json`; user overrides live in `~/.config/nix-settings-gui/config.json`. The `Settings menu` page in the `settings-menu` module covers the option keys, template defaults, and save behavior.
 
-| Option | Default | Purpose |
-| --- | --- | --- |
-| `showSplashOnReload` | `true` | Start the login splash around the rebuild reload. |
-| `splashStartCmd` | `ojuny-login-splash-start` | Command that starts the splash before the reload. |
-| `splashEndCmd` | `ojuny-login-splash-stop` | Command that stops the splash after the reload. |
-| `rebuildCommand` | `sudo ojuny rebuild` | Command the GUI runs in the rebuild terminal. |
-| `reloadCommand` | `dms kill && mmsg dispatch spawn_shell,dms run` | Command the rebuild wrapper runs after a successful build. |
-| `terminalCommand` | `ghostty -e zsh -c` | Terminal used for the rebuild window. |
-
-The generated defaults are written to `/etc/nix-settings-gui/integration.json`. User overrides live in `~/.config/nix-settings-gui/config.json`; the app writes that user file only when its Configure panel is saved, and user values override the shipped defaults.
-
-`simple-nix-update-gui` is kept off in the shipped configuration (`services.simple-nix-update-gui.enable = false`), so its daemon and tray do not run. The DMS updater policy is also off, with checks disabled and a 1-day minimum notification interval if ever enabled. `nix-monitor` is separate: its GC button opens `nix-cleaner`, its Rebuild button opens `nix-settings-gui`, and it reports the launch as complete when that launcher closes, not when the build finishes. Cleaning runs through the `dev.den.nix-cleaner.clean` polkit action and `pkexec`, never `sudo`.
+`simple-nix-update-gui` is kept off in the shipped configuration (`services.simple-nix-update-gui.enable = false`), so its daemon and tray do not run. The DMS updater policy is also off, with checks disabled and a 1-day minimum notification interval if ever enabled. See the `Simple Nix Update GUI` page in the `simple-nix-update-gui` module and the `Updates and rollback` page in the `updates` module. `nix-monitor` is a separate Dux plugin; see the `Components and troubleshooting` page in the `ojuny-desktop` module.
 
 ## Limits
 
 - The LAN cache, remote builders, and device management are all disabled by default. LAN cache settings only appear when the cache is enabled, and fixed ranges are ignored while automatic subnet detection is on.
 - Exclusive LAN cache mode hides the substitute list and relies on the cache daemon's fallback substituters; matching port numbers across peers is required.
 - Derived build limits depend on a valid `facter.json`. A missing or malformed report falls back to 4 threads and 8 GiB, which is conservative for unknown hardware. The cgroup limits apply to the `nix-daemon` service.
-- `nix-settings-gui` integration values are defaults for `/etc/nix-settings-gui/integration.json`. A saved user config can override them, and the app does not write that file until its Configure panel is saved.
-- The disabled `simple-nix-update-gui` and DMS updater do not check for or apply updates. Ojuny does not update itself; changing flake inputs or the template still requires a deliberate build and `sudo ojuny rebuild`.
+- `nix-settings-gui` integration defaults and user overrides follow the behavior on the `Settings menu` page in the `settings-menu` module.
 
 ## Sources
 

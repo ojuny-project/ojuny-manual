@@ -6,9 +6,9 @@
 
 `nixpkgs-fexwrapped` is a flake providing one host-aware Nix package configuration that works on both `x86_64-linux` and `aarch64-linux`. On x86 it uses native x86 nixpkgs. On aarch64 it uses native aarch64 nixpkgs when a package exists there, and replaces x86-only packages with FEX-wrapped x86 packages. `custom-overrides` can replace a working aarch64 package when another result is needed.
 
-FEX runs x86 Linux executables on an aarch64 Linux host. A FEX-wrapped package keeps its complete x86 payload, including x86 libraries. Only executable entry points are wrapped. Libraries are never wrapped; x86 processes use them inside the FEX environment.
+FEX runs x86 Linux executables on an aarch64 Linux host. A FEX-wrapped package keeps its complete x86 payload, including x86 libraries. Only executable entry points are wrapped. Libraries are never wrapped; x86 processes use them inside the FEX environment, and x86 libraries cannot satisfy aarch64 linking or build dependencies.
 
-This page covers usage, routing, module layers, the FEX runtime and rootfs, template integration and limits.
+The page covers usage, routing, module layers, the FEX runtime and rootfs, template integration and limits.
 
 ## Inputs and outputs
 
@@ -152,7 +152,7 @@ For each executable entry point it replaces the normal path with a host shell wr
 
 The complete guest package payload is retained. Non-executable files and x86 libraries remain x86 and are exposed through the guest closure. Guest `passthru` is not copied wholesale; only explicit wrapper metadata and module-provided passthru values are exposed.
 
-Packages that autowrap cannot represent are recorded with a status and reason. A package with no x86 executable is marked `no-x86-executables`. Library-only packages are recorded as guest-only and are not inserted into the aarch64 package set as runnable wrappers, but they remain guest dependencies of wrapped packages. Complex output layouts, packages needing build-time guest execution, setuid or capability-dependent packages, and packages relying on argv0 behavior the backend cannot preserve belong in `custom` or `custom-overrides`.
+Packages that autowrap cannot represent are recorded with a status and reason. A package with no x86 executable is marked `no-x86-executables`. Library-only packages are recorded as guest-only and are not inserted into the aarch64 package set as runnable wrappers, but they remain guest dependencies of wrapped packages. Complex output layouts, packages needing build-time guest execution, setuid or capability-dependent packages, services, graphics thunks, hardware acceleration, and packages relying on argv0 behavior the backend cannot preserve belong in `custom` or `custom-overrides`.
 
 Each wrapper output records wrapped entry points in `share/nixpkgs-fexwrapped/wrapped-executables` and a build-time status in `share/nixpkgs-fexwrapped/status`. Module-provided `status` and `reason` values are also stored in `meta.fexwrapped`.
 
@@ -179,16 +179,8 @@ Checks cover inventory shape and alias selection, module target rules, disjoint 
 
 ## Limits
 
-- The entire FEX-wrapped package payload, including libraries, stays x86.
-- Libraries are never wrapped. x86 libraries cannot satisfy aarch64 linking or aarch64 build dependencies.
 - Uncached x86 derivations require an x86 builder, or FEX binfmt available to the Nix daemon and sandbox. Wrappers do not make x86 builds possible.
-- Direct wrapper execution does not require binfmt. Binfmt is required for direct execution outside wrappers and for x86 builds.
-- Complex output layouts, build-time guest execution, setuid helpers, services, graphics thunks, hardware acceleration and argv0-sensitive packages belong in `custom` or `custom-overrides`.
 - The current targets are `x86_64-linux` identity routing and `aarch64-linux` FEX routing. macOS is not a target.
-- Alias grouping by guest derivation path is opt-in through `checkGuestDrv`; without it, attribute names remain separate packages.
-- Inventory probing is evaluation-heavy. A manifest cache is an optional cache, not a source of truth.
-- The FEX input does not follow the main nixpkgs input, so FEX and nixpkgs updates are independent.
-- A package with both a `custom` and a `custom-overrides` module is an error, and a `custom` module targeting a native aarch64 package is an error.
 
 ## Sources
 

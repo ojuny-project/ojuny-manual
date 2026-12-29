@@ -8,7 +8,7 @@ How `ojuny-welcome` starts, which pages it presents, how it stores state and fla
 
 ## Enable it
 
-The mainline Ojuny template imports the `ojuny-welcome` flake input and sets `services.ojuny-welcome.enable = true` in the host imports module. The module option itself defaults to `false`. Enabling it adds the package to `environment.systemPackages` and installs `/etc/xdg/autostart/ojuny-welcome.desktop` with `Exec=ojuny-welcome --autostart`. The package also installs the `org.ojuny.Welcome.desktop` launcher entry, which runs `ojuny-welcome` without `--autostart`.
+The mainline Ojuny template imports the `ojuny-welcome` flake input and sets `services.ojuny-welcome.enable = true` in the host imports module. Enabling it adds the package to `environment.systemPackages` and installs `/etc/xdg/autostart/ojuny-welcome.desktop` with `Exec=ojuny-welcome --autostart`. The package also installs the `org.ojuny.Welcome.desktop` launcher entry, which runs `ojuny-welcome` without `--autostart`.
 
 The **System configuration** page has an advanced **Binaries** group with **Welcome** and **Welcome release tag** controls for the package source. Rebuild with `sudo ojuny rebuild`.
 
@@ -65,7 +65,7 @@ The page list is fixed in `src/pages.rs` and currently has fourteen pages, each 
 13. **App compatibility**: AppImage support and the Windows application engine.
 14. **Patches**: the patches engine and the development, Docker, Flatpak, nix-shell, remote desktop, and virtualization patch switches.
 
-A page control is rendered only when the scanned flake contains the corresponding annotated option. A missing path is shown as `<path> is not present in this configuration` instead of a control. The README lists older page names; the page list above follows the current `src/pages.rs`.
+A page control is rendered only when the scanned flake contains the corresponding annotated option. A missing path is shown as `<path> is not present in this configuration` instead of a control, so a template without those paths yields an empty or partial wizard. The README lists older page names; the page list above follows the current `src/pages.rs`.
 
 The **Settings GUI** page and the **Sources** nixpkgs channel picker write immediately. Every other control is staged in the widget tree; **Next** advances through pages, and clicking **Next** on the last page calls the settings GUI edit engine to apply all collected edits to the flake files. A successful save reports the number of files written, marks setup complete, saves the welcome config, and switches to the next-steps screen. A failed save stays in the wizard and displays `Cannot save: ...`; completion is not marked. Closing before the final save discards staged widget changes from the other pages.
 
@@ -82,16 +82,14 @@ After completion the window shows **Next steps**:
 
 The **Next** button changes to **Open settings** on the next-steps screen and opens `nix-settings-gui`.
 
-The rebuild action resolves its command from `~/.config/nix-settings-gui/config.json` first (`rebuild_command`), then `rebuild_command` in the welcome config, then the default `sudo ojuny rebuild`. It resolves the terminal in the same order from `terminal_command`, defaulting to `ghostty -e zsh -c`. If the terminal string contains `{cmd}`, the command replaces it; otherwise the command is appended as a shell-quoted argument. The composed string is started with `sh -c` without waiting for it to finish, and the status line changes to `Rebuilding...`. For a rebuild outside the wizard, use `sudo ojuny rebuild`.
+The rebuild action resolves its command from `~/.config/nix-settings-gui/config.json` first (`rebuild_command`), then `rebuild_command` in the welcome config, then the default `sudo ojuny rebuild`. It resolves the terminal in the same order from `terminal_command`, then its default. The shared config keys and defaults are on the `Settings menu` page in the `settings-menu` module. The composed string is started with `sh -c` without waiting for it to finish, and the status line changes to `Rebuilding...`. For a rebuild outside the wizard, use `sudo ojuny rebuild`.
 
 ## Limits and security notes
 
-- The page list and control set are fixed in the binary. Pages depend on `@option` annotations and scanner support in the scanned flake. A template without those paths shows missing-option notices and an empty or partial wizard. The scanner shares the settings GUI limitations, so options inside expressions the scanner does not walk are not shown.
-- Most edits are applied only when the last page is finished. Closing the wizard before that point discards staged changes. There is no per-page save, draft state, or undo for flake edits; the flake's Git history is the recovery path. The saved `last_page` field is not updated by the current source.
-- The flake path is written to the welcome config at startup even if the scan fails. A bad path does not block the window, but controls will be missing until the path is fixed.
-- The rebuild action runs whatever command is stored in the user's `nix-settings-gui` config or welcome config through the configured terminal using `sh -c`. That command can include `sudo` and therefore can run privileged code from local config. The wizard only spawns the terminal command and does not wait for, validate, or roll back the rebuild.
-- The Settings GUI page writes its preferences immediately and notes that the List/Categories style takes effect only after `nix-settings-gui` restarts. The Sources page rewrites `flake.nix` before the final save.
-- No end-to-end wizard run is recorded in the repository documentation.
+- The page list and control set are fixed in the binary. Pages depend on `@option` annotations and scanner support in the scanned flake. The scanner shares the settings GUI limitations, so options inside expressions the scanner does not walk are not shown.
+- There is no per-page save, draft state, or undo for flake edits; the flake's Git history is the recovery path. The saved `last_page` field is not updated by the current source.
+- The flake path is written to the welcome config at startup even if the scan fails. A bad path does not block the window, but controls remain missing until the path is fixed.
+- The rebuild command can include `sudo` and therefore can run privileged code from local config. The wizard only spawns the terminal command and does not validate or roll back the rebuild.
 
 ## Sources
 

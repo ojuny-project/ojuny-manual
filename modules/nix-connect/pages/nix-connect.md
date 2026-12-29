@@ -4,7 +4,7 @@
 
 ## What this covers
 
-How nix-connect discovers NixOS devices on a LAN, pairs with them one way, manages administration keys, installs or updates a flake on a target, chooses a branch and optional second `/home` drive, and builds a deploy target ISO. It also covers the NixOS module options, the `nix-web-gui` advertisement, security boundaries, and binding limits.
+How nix-connect discovers NixOS devices on a LAN, pairs with them one way, manages administration keys, and builds a deploy target ISO. It also covers the NixOS module options, the `nix-web-gui` advertisement, security boundaries, and binding limits. The install, deploy, update, publish, and branch route is on the `nix-connect install` page in the `install` module; shared home drive and LUKS rules are on the `Install routes overview` page in that module.
 
 ## Enable through the Ojuny template
 
@@ -26,21 +26,15 @@ services.nix-connect = {
 
 The module creates the systemd service, the `nix-connect` group, the state and runtime directories, the local PAM service, the polkit policy for the panic action, and the OpenSSH authorized-keys integration. It enables OpenSSH and adds the managed key file to `services.openssh.authorizedKeysFiles`. The daemon runs as root; the `nix-connect` group owns local socket access.
 
-The module provides three packages: `nixconnect-daemon`, `nixconnect` (CLI and TUI, also installed as `ncon`), and `nixconnect-gui` (GTK4 client). The CLI is installed by default and the GUI is not. For temporary execution from the source flake:
-
-```sh
-nix run github:ojuny-project/nix-connect#nixconnect
-```
-
-The frontends are clients of the daemon and need it running. There is no daemon-less mode.
-
 ## Components
 
+The module provides three packages: `nixconnect-daemon`, `nixconnect` (the CLI/TUI, also installed as `ncon`), and `nixconnect-gui` (the GTK4 client). The CLI is installed by default and the GUI is not. The frontends are clients of the daemon and need it running; there is no daemon-less mode.
+
 - `nixconnect-daemon`: owns device identity, management keys, discovery, trust, registration, jobs, the ssh-agent socket, and the deploy target ISO build.
-- `nixconnect`: CLI. With no arguments it opens the bubbletea TUI. The `ncon` symlink points to the same binary.
+- `nixconnect`: CLI. With no arguments it opens the bubbletea TUI. The `ncon` symlink points to the same binary. For temporary execution from the source flake: `nix run github:ojuny-project/nix-connect#nixconnect`.
 - `nixconnect-gui`: GTK4 client over the same local control API.
 
-The GUI polls the dashboard every two seconds, rebuilds only when rendered data changes, and supports multi-select with Ctrl+click. Actions are grouped as Manage, Connect, and System. Jobs, trust, keys, and the ISO builder use dedicated dialogs. Every mutating command requires the consent gate, with `--yes` on non-interactive CLI forms where applicable.
+The GUI polls the dashboard every two seconds, rebuilds only when rendered data changes, and supports multi-select with Ctrl+click. Actions are grouped as Manage, Connect, and System. Jobs, trust, keys, and the ISO builder use dedicated dialogs.
 
 ## Planes and ports
 
@@ -60,7 +54,7 @@ Each device generates an Ed25519 identity keypair on first start under `services
 
 Discovery scans configured CIDR ranges or the connected subnet, with a probe interval, per-probe timeout, worker count, self-exclusion, and a signed public info payload at `GET /.nix-connect/v1/info`. The signature proves possession of the advertised key and binds fields to that key; it does not prove the hostname. Discovery is advisory: a discovered device is never added to the managed target list automatically. The manager's local target records are the only authority.
 
-The registry records the last known address per fingerprint and prunes entries older than the discovery TTL. The daemon derives the TTL from the interval and timeouts with a two-minute minimum. The design also specifies a public-IP gate; see Limits for the current module wiring.
+The registry records the last known address per fingerprint and prunes entries older than the discovery TTL. The daemon derives the TTL from the interval and timeouts with a two-minute minimum.
 
 ## Pairing and management keys
 
@@ -101,7 +95,7 @@ A device is addressed by hostname, short ID, or fingerprint.
 Key operations:
 
 - `key rotate` creates a new management key, selects it, and keeps the old keys. Rotation alone revokes nothing; remove the old key from targets with `key redeploy`.
-- `key redeploy <device>...` installs the selected public key and removes every other manager key on each target, keeping the target's own keys. It runs non-interactively in list order and reports per device.
+- `key redeploy <device>...` installs the selected public key and removes every other manager key on each target, keeping the target's own keys. It runs non-interactively in list order and reports per device. An offline or failed target keeps its old keys.
 - `key share` starts a local push share and prints a single-use secret and comparison code. The secret expires after five minutes. `key receive` imports the sealed key without changing local selection. The private key is sealed to an ephemeral X25519 key using HKDF with the secret.
 - `panic` removes every accepted manager key from this device while keeping the device's own keys. It requires polkit and cannot be triggered remotely. A system without a running polkit daemon fails closed.
 
@@ -111,54 +105,13 @@ Removing a manager key rewrites the authorized-keys file, so it removes SSH acce
 
 Mutations reproduce sudo's authorization decision on the target. The target first tests whether the configured account has NOPASSWD sudo through `/run/wrappers/bin/sudo`. If not, the frontend prompts for a username and password, the target checks wheel membership, and PAM authenticates through the dedicated service (`services.nix-connect.pamService`, default `nixconnect`). Failures are rate-limited by the daemon and PAM. The password is sent over mTLS, used once, zeroed, and never logged or persisted.
 
-The gate applies to deploy, update, register, unregister, and publish. A device with no wheel account and no passwordless sudo cannot be mutated remotely. The ISO live account has passwordless sudo, so a live install needs no password.
+Every mutating command requires the consent gate, with `--yes` on non-interactive CLI forms where applicable. The gate applies to deploy, update, register, unregister, and publish. A device with no wheel account and no passwordless sudo cannot be mutated remotely. The ISO live account has passwordless sudo, so a live install needs no password.
 
-## Live install, installed updates, and deploy-rs
+## Deploy, update, and publish route
 
-`nixconnect deploy <device> --flake <url> ...` has two paths:
+`nixconnect deploy` installs a flake on a live target or replaces the configuration on an installed target; `nixconnect update` updates an installed target from its registered flake and branch; `nixconnect publish` links a no-commit device to a remote. Installed updates use deploy-rs magic rollback, with the defaults listed under Module options.
 
-- **Live target.** The administration daemon clones and prepares the flake, builds the closure, copies it over SSH, and stages identity, management keys, authorized keys, config, registration, and job state into the target. The target acknowledges handoff and then runs disko and `nixos-install` locally as root, followed by a reboot. This follows the nixos-anywhere phase sequence (closure copy, disko partitioning, nixos-install, verification) without running the nixos-anywhere orchestrator, so the target owns the job and the administrator may disconnect after handoff. The system returns with the same identity, registration, and management keys; no re-pairing is needed. If the flake exposes `prepare-remote-repository`, the target clones and prepares the Ojuny template; otherwise the flake is deployed as-is.
-- **Installed target.** `deploy` to a different flake or `update` uses deploy-rs. The target evaluates `nixosConfigurations.<host>`, builds the system and activation, and starts the deploy-rs activation in a transient systemd unit with magic rollback and auto-rollback. There is no kexec and no disk wipe. The registration moves to the new flake only after successful activation. A configuration that omits the daemon leaves the device off the network; the UI warns before activation.
-
-Magic rollback is enabled by default in automatic mode (60 second timeout) and can be set to manual (600 second timeout). The manager polls the target's control plane and opens a one-shot SSH check as the configured account. When both pass, automatic mode confirms; manual mode shows the results and countdown. On timeout, the activation rolls back to the previous generation. If reactivating the previous generation fails, the wrapper sets it as the boot generation, runs the bootloader update, and reboots. A reboot during the window ends the canary.
-
-Ojuny preparation commits and pushes to the registered branch when the administrator has push access. A no-commit deploy records `installMode = no-commit` and disables updates until `publish` links a new empty remote, pushes, and updates the registration.
-
-## Second-drive /home and LUKS
-
-For a live install, the deploy request accepts an optional second-drive `/home`:
-
-```sh
-nixconnect deploy <device> --flake URL --host <host> \
-  --home-mode reformat --home-disk /dev/sdb --home-filesystem ext4
-nixconnect deploy <device> --flake URL --host <host> \
-  --home-mode reformat --home-disk /dev/sdb --home-filesystem btrfs \
-  --home-encrypt --home-passphrase 'secret'
-nixconnect deploy <device> --flake URL --host <host> \
-  --home-mode existing --home-partition /dev/sdb1
-```
-
-`--home-mode` accepts `none`, `reformat`, and `existing`:
-
-- `reformat` requires a whole disk, wipes it with `sgdisk --zap-all`, creates one GPT Linux partition, and formats it as ext4, btrfs, xfs, or f2fs. It optionally encrypts with LUKS2 via `--home-encrypt` and `--home-passphrase`. When root encryption is enabled with `--encrypt` and `--disk-passphrase`, an encrypted home reformat reuses the root passphrase and needs no separate home passphrase.
-- `existing` mounts an existing ext4, btrfs, xfs, or f2fs partition without formatting, or opens an existing `crypto_LUKS` partition as `crypthome`, detects the inner filesystem, and mounts it. A plain partition needs no passphrase. An existing LUKS partition uses `--home-passphrase` when supplied, or the root passphrase when home passphrase is omitted and root encryption is enabled. If both passphrases are set and differ, the home passphrase opens the container and the root passphrase is added as an extra key through a temporary mode-0600 key file deleted immediately.
-
-Both modes reject the target disk, live medium, mounted devices, removable or USB media, the ESP, and unsupported filesystems. vfat and NTFS are not accepted for `/home` because they cannot carry POSIX ownership. The home device is mounted before `regenerate-hardware`, so the generated hardware module records `fileSystems."/home"`. After install the primary user's directory is normalized to mode 0700 and ownership 1000:100; then the home mount is unmounted and the LUKS mapper is closed. No persistent keyfile is written; initrd prompts for the boot passphrase.
-
-The GTK wizard places home controls on a separate Home drive page after Disk format and hides fields that do not apply. The TUI deploy form skips hidden rows and both exclude the selected root disk, including a manually typed path. The summary shows the encryption state without exposing passphrases.
-
-## Branch selection
-
-One fork can serve several devices, one branch per device. The registration stores the branch and later updates use it.
-
-```sh
-nixconnect branches --flake URL
-nixconnect register <device> --flake URL --branch <device-branch> --host <host>
-nixconnect deploy <device> --flake URL --branch <device-branch> --host <host>
-nixconnect publish --remote URL --branch <device-branch>
-```
-
-`--branch` defaults to `main` on `register` and `deploy`. On `publish`, an empty branch keeps the registered branch, falling back to `main`. The GTK deploy wizard lists remote branch names below the editable branch field. The list is advisory; a branch not listed can still be typed. `services.nix-connect.registration.branch = ""` marks self-registration as automatic and resolves the checked-out branch of a local repository at runtime; set an explicit branch to pin it. A failed resolution falls back to `main`.
+The live install flow, procedures, verification, and install failure table are on the `nix-connect install` page in the `install` module.
 
 ## Deploy target ISO
 
@@ -171,9 +124,7 @@ nixconnect build-iso --source URL --output /path/deploy-target-iso
 
 The daemon writes a wrapper flake that imports the configured ISO template URL (default `github:ojuny-project/nix-connect`) and extends `nixosConfigurations.deploytarget` with the selected management public key, then builds the image as a Nix out-link. `--output` or `-o` overrides the default `deploy-target-iso` in the caller's current directory; `~` expands to the caller's home. The image is at `<out-link>/iso/deploytarget-<short-id>.iso`. The daemon does not copy the image. The source URL is stored on the device and can also be changed from the GUI and TUI. The template flake must expose `nixosConfigurations.deploytarget`.
 
-The live image boots to a console, connects wired networking with DHCP, starts the daemon, enables SSH for the embedded management key, includes NetworkManager for `nmtui` on Wi-Fi, has passwordless sudo for the live account, and provides disko and `nixos-install`. The device identity is generated at boot, never baked into the image. During a deploy the live target switches to tty2 and shows phase, progress, elapsed time, and result; Escape returns to the tty1 console. Ojuny branding appears only when the deployed flake is an Ojuny template. The image is unsigned and requires Secure Boot to be disabled; physical boot plus a UEFI setup password is the security boundary. The ISO carries no private material and is not proof of provenance.
-
-The module options `adminAuthorizedKey` and `adminAuthorizedKeyFile` seed the management public key for the daemon and sshd.
+The live image boots to a console, connects wired networking with DHCP, starts the daemon, enables SSH for the embedded management key, includes NetworkManager for `nmtui` on Wi-Fi, has passwordless sudo for the live account, and provides disko and `nixos-install`. The device identity is generated at boot, never baked into the image. The image is `x86_64-linux` only and built per selected management key; a new key needs a new image for new targets. The image is unsigned and requires Secure Boot to be disabled; physical boot plus a UEFI setup password is the security boundary. The ISO carries no private material.
 
 ## nix-web-gui integration
 
@@ -219,33 +170,16 @@ When `openFirewall` is true, the module adds `infoPort`, `controlPort`, and `ssh
 
 ## Limits
 
-- A management key is shared by every holder. Removing a holder requires deleting the key there and re-deploying the selected key to affected targets. Rotation alone does not revoke.
-- The local daemon runs as root and treats every local socket caller as `local`. Group membership is the current boundary; per-UID authorization and the service-user split are open. Git also runs as the daemon user rather than the calling user; repositories must be public.
-- The `trustedNetworks` and `publicIpUrl` module options are not wired to the daemon start command. Discovery has no active public-IP gate through the module.
-- Pairing a target needs local approval unless it already accepts the presented key, as an ISO target does.
-- There is no kexec and no destructive reinstall of an installed device. To wipe it, boot the deploy target ISO.
-- Private repositories are unsupported. Deployed flakes are public git URLs. nix-connect does not manage git credentials or conflict resolution.
+- The local daemon runs as root and treats every local socket caller as `local`. Git runs as the daemon user rather than the calling user. Deploy source limits are on the `nix-connect install` page in the `install` module.
 - Handover is out of scope.
-- A no-commit device is not updatable until published or re-registered.
-- A deployed generic configuration without the daemon leaves the network and cannot be updated.
-- A target reboot during a live install loses the live job record; the job never claims success.
-- The encryption passphrase transits to the target during install and is visible to a compromised target during install. No persistent keyfile is written.
-- An existing `/home` with multiple top-level user directories and no match for the installed user stops with a named error instead of guessing.
-- Magic rollback needs a manager reachable for the confirmation window and requires SSH and the configured account to remain reachable. A reboot during the window ends the rollback guard. If rollback reactivation fails, the boot generation is set to the previous generation and the device reboots; a second failure needs physical access.
-- A device with no wheel account and no passwordless sudo cannot be mutated remotely.
 - The public info plane reveals hostnames, addresses, and SSH ports by design. The info payload is signed but not private.
-- A key share is single use and expires in five minutes; the recipient must compare the code to detect a substituting relay.
 - Revoking all management privileges removes the generated authorized-keys lines, but a static management key compiled into the configuration returns on the next rebuild. Keep management keys out of the target configuration.
 - An older `trust.json` from the earlier mutual-trust model is renamed to `trust.v1.json` and not migrated. Devices must be paired again.
 - Fingerprints can contain `/`; control routes require URL-escaped fingerprints.
-- The deploy target ISO is x86_64-linux only, unsigned, and needs Secure Boot disabled. Wi-Fi on a target needs `nmtui`.
-- `key redeploy` reports per device; an offline or failed target keeps its old keys.
-- The ISO is built per selected management key. A new key needs a new image for new targets.
-- The remote console and local control socket are the daemon's runtime; the module opens firewall ports globally when `openFirewall` is true.
 
 ## Security model
 
-Management is one-way. A target accepts manager public keys and grants nothing back. Possessing a target identity key or being listed as a managed device authorizes nothing. Every remote control request needs a valid management key signature; device certificates pin transport identity and pairing. Self-management with the target's own key is rejected.
+Management is one-way. A target accepts manager public keys and grants nothing back. Possessing a target identity key or being listed as a managed device authorizes nothing, and self-management with the target's own key is rejected. Remote control requests use the signature and transport pinning described under Planes and ports.
 
 Management private keys never appear on a command line, in an environment variable, or in the Nix store. They are exposed only through the daemon's local ssh-agent socket. The local control and agent sockets are protected by the `nix-connect` group, which is the current trust boundary pending per-UID authorization.
 

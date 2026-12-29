@@ -28,13 +28,11 @@ A status applies only to the page and revision it names. Later commits can chang
 
 ## Reading offline
 
-The Reading offline page documents the offline package, its terminal reader, and what to do when neither reader opens. The same Markdown builds into a static site and an offline Nix package with a launcher, a desktop entry, an icon, and an `fzf` + `bat` TTY reader. The offline package needs no Ojuny desktop, no `ojuny` command, no portal, no D-Bus, and no network.
-
-The launcher accepts `--gui` for the browser, `--tty` for the chapter picker, `--path` for the installed Markdown directory, `--list` for chapter titles, and `--serve` for a temporary local server. The Reading offline page covers how to start each mode and how to navigate the chapter picker.
+The same Markdown builds into a static site and an offline Nix package with a launcher, a desktop entry, an icon, and an `fzf` + `bat` TTY reader. The packaged reader needs no Ojuny desktop, `ojuny` command, portal, D-Bus, or network. See the `Reading offline` page in the `ojuny-manual` module for its modes and launcher options.
 
 ## Temporary tools and rebuilds
 
-Installation goes through the Ojuny template. For temporary package execution, use `nix shell`, `nix run`, `ojuny shell`, or `ojuny build`; `ojuny shell` and `ojuny build` run Nix with `nix-output-monitor` output when the CLI is available. Apply configuration changes on an installed system with `sudo ojuny rebuild`, or choose a mode such as `boot`, `test`, or `rollback`.
+Installation goes through the Ojuny template. For temporary package execution, use `nix shell`, `nix run`, `ojuny shell`, or `ojuny build`; apply configuration changes with `sudo ojuny rebuild`. The `ojuny CLI` and `Build and rebuild` pages in the `cli` module cover the forms and modes.
 
 ## Limits
 

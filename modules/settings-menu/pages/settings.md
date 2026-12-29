@@ -10,7 +10,7 @@ How to open the settings menu, read its panes and filters, edit the built-in Fla
 
 `nix-settings-gui` turns annotated Nix modules into a settings window. It reads `@menu` and `@option` comments from the source and renders one control per annotated assignment. One file with a `@menu` header becomes one menu. A file without that header is skipped, which keeps generated hardware modules and other under-the-hood files out of the window.
 
-The GUI edits the source text in place. It does not keep a second configuration store. A save is written back into the same module, parse-checked with `rnix`, formatted with `nixfmt`, and written atomically.
+The GUI edits the source text in place. It does not keep a second configuration store; save behavior is under Save, rebuild, and git sync.
 
 ## Open the window
 
@@ -27,7 +27,7 @@ There is one window per user session. A second launch raises the existing window
 
 On first start, choose the flake or configuration directory at the top of the window. Recent paths are remembered. When no path is configured, the GUI reads `/etc/ojuny/flake-path`, the projection of `ojuny.repoPath` in the installed system.
 
-The scanner skips `flake.nix`, files whose names start with `_`, and hidden directories. A file without a `@menu` header is not listed. A file that fails to parse is shown with an error and skipped.
+The scanner skips `flake.nix`, files whose names start with `_`, and hidden directories. A file that fails to parse is shown with an error and skipped.
 
 `ojuny settings` is different from `ojuny raw-settings <page>`, which finds the first matching `@menu` module and opens it in `$VISUAL`, `$EDITOR`, or `nano`.
 
@@ -39,7 +39,7 @@ The right pane shows the selected menu: its header, grouped controls, and an Adv
 
 Each control shows its label, helper details, an imported-from origin when it resolves to another module, and a marker when the staged value differs from the file. A control can also be reset to its default. Global search matches option paths, labels, and descriptions across every file and jumps to the matching menu and control.
 
-The **Current system only** checkbox filters menus and controls to the selected host. The GUI matches the live hostname against `flake.nixosConfigurations.<host>` and filters by the modules reachable through transitive `imports`. `@menu systems` overrides the graph, the `hosts/<host>/` directory name is the fallback for files without a recoverable origin, and the special name `all` matches every host. In all-settings mode every module and host is shown.
+The **Current system only** checkbox filters menus and controls to the selected host. The GUI matches the live hostname against `flake.nixosConfigurations.<host>` and filters by the modules reachable through transitive `imports`; the `@menu systems` override and `hosts/<host>/` fallback rules are on the `Menu and option annotations` page in this module. In all-settings mode every module and host is shown.
 
 The category view (`view_mode = "categories"`, or `--view categories`) replaces the list and content pane with a tile grid. Home shows one tile per category, then Flake Inputs and Nix Settings GUI. Enter or a double click opens a tile; Back, Top, and All pages navigate the grid. A configured view change takes effect on the next start.
 
@@ -69,7 +69,7 @@ Edits are staged in memory. Nothing is written until Save, and closing the windo
 
 **Save** serializes every dirty control, collects per-file span patches, checks each result with `rnix`, formats with `nixfmt`, and writes atomically. If any file fails to parse, no file is written and an error appears. Files under `/nix/store` are never writable, and controls that resolve there refuse edits.
 
-Some controls carry an `applyCommand`. When the **Apply changes immediately** preference is enabled (it defaults to on), the command runs as the value changes, debounced and serialized so a slider drag sends the final value. The file is still untouched until Save, so a runtime apply is lost on reboot. With the preference off, the change waits for save and rebuild. Most values are read at the next activation, not by the running shell.
+Some controls carry an `applyCommand`; directive semantics are on the `Menu and option annotations` page in this module. When the **Apply changes immediately** preference is enabled (it defaults to on), the command runs as the value changes. The file is still untouched until Save, so a runtime apply is lost on reboot. With the preference off, the change waits for save and rebuild. Most values are read at the next activation, not by the running shell.
 
 **Save & rebuild** checks declared flake inputs first, then performs a full batched save. On success it spawns the configured terminal running the rebuild command with the flake root as working directory. It does not wait for the terminal to exit and does not manage privileges; if the save fails, the rebuild does not run. The terminal runs the rebuild command, then on success the environment reload command, then the splash stop sequence when enabled, and holds the terminal with **Press Enter to exit**.
 
@@ -91,13 +91,22 @@ With `auto_git_sync` enabled, opening a flake pulls its branch with `--ff-only` 
 | `auto_git_sync` | Pull on open and offer commit and push after Save. |
 | `view_mode` | `list` or `categories`; applies on the next start. |
 
-The Ojuny template writes integration defaults for splash commands, `sudo ojuny rebuild`, the session reload command, and `ghostty -e zsh -c`. The user config overrides them. Rebuilds started from the settings window use this configured command; the CLI equivalent is `sudo ojuny rebuild`, with `sudo ojuny rebuild boot` when the new generation should only become the default at the next boot.
+The Ojuny template writes these integration defaults to `/etc/nix-settings-gui/integration.json`; user overrides in `~/.config/nix-settings-gui/config.json` win:
+
+| Option | Default |
+| --- | --- |
+| `showSplashOnReload` | `true` |
+| `splashStartCmd` | `ojuny-login-splash-start` |
+| `splashEndCmd` | `ojuny-login-splash-stop` |
+| `rebuildCommand` | `sudo ojuny rebuild` |
+| `reloadCommand` | `dms kill && mmsg dispatch spawn_shell,dms run` |
+| `terminalCommand` | `ghostty -e zsh -c` |
+
+Rebuilds started from the settings window use this configured command; CLI rebuild commands and boot/switch semantics are on the `Build and rebuild` page in the `cli` module.
 
 ## Why a control can be missing
 
-An `@option` comment attaches metadata to an assignment; it does not declare the option. The option must exist in the module system option tree, and the annotated assignment must have a shape the scanner can see. The binding rule and examples are in [annotations.md](annotations.md).
-
-The short version: keep annotated assignments in a plain attribute set (or the direct module body). The repository rule allows a plain attribute set or a direct assignment under `lib.mkIf`, and always forbids `lib.mkMerge`, list literals, `map`, `forEach`, and `lib.optionalAttrs`. The scanner also does not descend into an annotated `lib.mkIf` body, so the reliable placement is a plain `config = { ... }` set with unannotated gated logic kept inside `lib.mkIf`. Dynamic attribute paths and non-literal keys are not addressable and produce no control.
+A control is missing when the module does not match the annotation or scanner support rules. The binding rule, supported module shapes, examples and option-declaration rules are in [annotations.md](annotations.md).
 
 ## Verify
 
@@ -113,9 +122,8 @@ Expected: the diff shows only the controls you changed, in the modules that decl
 
 - The menu validates syntax, formatting, and control types. It does not evaluate the configuration, test boot, or guarantee that a change keeps the system healthy. Advanced and hidden options are outside that claim.
 - A runtime change from `applyCommand` can be discarded by a reload or rebuild until you Save and rebuild.
-- `/nix/store` paths are read-only, and dynamic attribute paths or values hidden in function calls cannot be rewritten.
+- `/nix/store` paths are read-only; annotation, scanner and custom-widget limits are on the `Menu and option annotations` page in this module.
 - `nixd` is optional. Without it, type and description data come from `nix eval`, and untyped options render as `raw`.
-- Custom widgets own their data. The menu editor reads and writes only `desktop.ojuny.dankMenu.menu`; extra entries assigned elsewhere are merged at build time and never removed by a GUI save.
 - No live window session, save, or rebuild is recorded for this manual page.
 
 ## Sources

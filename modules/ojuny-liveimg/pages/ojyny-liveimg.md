@@ -6,15 +6,14 @@
 
 `ojuny-liveimg` turns a configured Ojuny template into a bootable persistent USB image. The operating system lives on a read-only partition with a temporary root and an overlay store, while `/home` lives on its own partition. Replacing the OS image updates the system without touching `/home`.
 
-This page covers the build, install and update commands, sizing, the template contract, branch selection, USB device safety, and the limits of the current implementation.
+The page covers the build, install and update commands, sizing, branch selection, USB device safety, the template contract and the limits of the current implementation.
 
 ## Requirements
 
 - Nix with the `nix-command` and `flakes` features enabled.
 - `x86_64-linux` or `aarch64-linux`. The template and its packages must support the target system.
-- A template that exposes `flake.modules.nixos.liveimg-base`. There is no fallback when the module is missing.
-- For install and update: a USB whole disk and root privileges. The installer refuses non-USB disks, partitioned devices, read-only disks, mounted devices, the root disk and the live boot medium.
-- For the builtin template: a user and hashed password, supplied interactively or with `--username` and `--hashed-password`.
+- A template exposing the required `liveimg-base` module; see Template contract.
+- A USB whole disk and root privileges for install and update; see Device checks for the validation rules.
 
 ## Storage layout
 
@@ -75,11 +74,11 @@ Useful build options:
 - `--build-memory N` is passed to the image builder script.
 - `--dry-run` prints the commands without building the image.
 
-The builtin template needs a user because its default account has no password. When `build` runs on a terminal it prompts for the missing user. For non-interactive use pass `--username` and `--hashed-password`. A custom template is built as-is unless user flags are passed.
+The builtin template needs a user because its default account has no password. When `build` runs on a terminal it prompts for the missing user; for non-interactive use pass `--username` and `--hashed-password`. A custom template is built as-is unless user flags are passed.
 
 When a user is supplied, the build copies the template and runs its `prepare-repo` application with `--root`, `--template`, `--username`, `--hashed-password`, `--hostname` and `--non-interactive`. The template's `prepare-repo` writes one `users.users.<name>` account, its `home-manager.users.<name>` block and `ojuny.primaryUser`. It rewrites the template users module, so extra imports placed there must be added conditionally by the template's own `prepare-repo` or imported from a module that `prepare-repo` does not rewrite.
 
-The build then runs `nix build` for the image, moves the produced `.raw` file to the output path, prints the size and SHA-256 hash, and leaves the raw image in place when `--qcow2` is used. If the image builder fails, the error suggests that the OS root partition is probably too small for the template closure.
+The build then runs `nix build` for the image, moves the produced `.raw` file to the output path, prints the size and SHA-256 hash, and leaves the raw image in place when `--qcow2` is used. If the image builder fails, the error suggests that the OS root partition is probably too small for the template closure. The package check runs the Python tests for the CLI and image tools.
 
 ## Interactive mode and built-in apps
 
@@ -91,7 +90,7 @@ nix run .#default
 
 The wizard asks for the action (build, install or update), the template (builtin or custom), the branch for a custom template, the builtin user and hostname, sizes, output and optionally the USB device. Before installing or updating it asks you to type the device path to confirm.
 
-The flake exposes `apps.build`, `apps.install`, `apps.update` and `apps.default`. The README also states that the image carries `ojuny-liveimg` and an `ojuny-liveimg-tui` desktop entry that runs the no-argument wizard through `pkexec`.
+The flake exposes `apps.build`, `apps.install`, `apps.update` and `apps.default`. The image carries `ojuny-liveimg` and an `ojuny-liveimg-tui` desktop entry that runs the no-argument wizard through `pkexec`.
 
 ## Branch selection
 
@@ -104,7 +103,7 @@ nix run .#build -- \
   --output ~/images/laptop.img
 ```
 
-For `github:` and `gitlab:` references the branch is appended to the reference, so `github:you/ojuny-template` becomes `github:you/ojuny-template/device/laptop`. For `git+`, `git://`, `http`, `https`, `ssh` and `git@` references it is added as a `ref` query parameter. `--branch` requires a template, and it does not apply to `path:`, `file:` or other local template references; use a git reference instead.
+For `github:` and `gitlab:` references the branch is appended to the reference, so `github:you/ojuny-template` becomes `github:you/ojuny-template/device/laptop`. For `git+`, `git://`, `http`, `https`, `ssh`, and `git@` references it is added as a `ref=NAME` query parameter. `--branch` requires a template and is rejected for `path:`, `file:`, and other local template references; use a git reference instead.
 
 For a custom git template the interactive wizard runs `git ls-remote --heads` and lists the repository branches. Pick one by number or name, or type another branch. Leave it empty to use the template's default branch.
 
@@ -118,9 +117,9 @@ sudo nix run .#install -- \
   --yes
 ```
 
-Install requires root and `--yes`. It checks that the target is a USB whole disk, is not read-only, has no mounted partitions, is not the root disk and is not the live boot medium, then checks that the disk is large enough for the selected layout. It writes the image with `dd` using a 4M block size and `conv=fsync`, writes a temporary disko disk configuration for the same GPT layout and runs `disko --mode format` to create and format `ojuny-home`. After a udev settle and sync it mounts the home partition, writes a `.ojuny-liveimg` marker containing the root and home sizes, and unmounts it.
+Install requires root and `--yes`. It validates the target with the rules under Device checks and checks that the disk is large enough for the selected layout. It writes the image with `dd` using a 4M block size and `conv=fsync`, writes a temporary disko disk configuration for the same GPT layout and runs `disko --mode format` to create and format `ojuny-home`. After a udev settle and sync it mounts the home partition, writes a `.ojuny-liveimg` marker containing the root and home sizes, and unmounts it.
 
-`--force` is accepted by the install parser but is not read by the implementation.
+`--force` is accepted by install and update but has no effect in the current code.
 
 ## Device checks
 
@@ -136,7 +135,7 @@ Inspect a device and its partitions:
 nix run .#default -- status --device /dev/sdX
 ```
 
-The validator requires a whole block device, not a partition. It rejects mounted disks and partitions, read-only disks, the disk backing `/`, and the live medium mounted at `/iso`, `/nix/.ro-store` or `/nix/store`. Install and update validate that the device is USB; `status` does not require USB.
+The validator requires a whole block device, not a partition. It rejects non-USB disks for install and update, mounted disks and partitions, read-only disks, partitioned devices, the disk backing `/`, and the live medium mounted at `/iso`, `/nix/.ro-store` or `/nix/store`. `status` does not require USB.
 
 ## Update
 
@@ -149,9 +148,9 @@ sudo nix run .#update -- \
   --yes
 ```
 
-Update requires root and `--yes`. It validates the USB device, mounts the home partition read-only and requires the `.ojuny-liveimg` marker, then attaches the image with `losetup -Pf`. It compares the size of each image partition 1 through 3 with the matching target partition, copies each with `dd` using `conv=fsync`, syncs, and detaches the loop device. The GPT and home partition are not written.
+Update requires root and `--yes`. It validates the USB device, mounts the home partition read-only and requires the `.ojuny-liveimg` marker, then attaches the image with `losetup -Pf`. It compares the size of each image partition 1 through 3 with the matching target partition, copies each with `dd` using `conv=fsync`, syncs, and detaches the loop device.
 
-Use the same `--root-size` as the installed stick. A partition size mismatch stops the update before copying.
+Use the same `--root-size` as the installed stick. The root partition is fixed at install, and a partition size mismatch stops the update before copying.
 
 ## Sizing
 
@@ -189,14 +188,9 @@ The flake declares `x86_64-linux` and `aarch64-linux`, and exposes the image, CL
 
 ## Limits
 
-- The mechanism document marks the implementation in progress as of 2026-12-13. Python tests run in the package check, but no end-to-end USB build, install or update run is recorded.
-- The OS root partition size is fixed at first install, and an update must use the same `--root-size`.
 - Updating the USB stick that the machine booted from is not possible; run the updater from a host system or a second live medium.
 - Package installs and system changes outside `/home` and `/var/lib/nixos` are transient because `/` is tmpfs and the store uses a temporary overlay.
-- The builtin template requires a user; a custom template keeps its own user unless user flags are passed.
-- `--branch` cannot select a branch on `path:`, `file:` or local template references.
-- `--force` is parsed by install and update but has no effect in the current code.
-- Install and update require root and `--yes`. The device checks refuse internal disks, mounted disks, read-only disks, the root disk and the live boot medium, but the target still needs to be identified carefully before writing.
+- Device checks reduce risk, but the target still needs to be identified carefully before writing.
 
 ## Sources
 

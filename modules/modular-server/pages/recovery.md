@@ -5,121 +5,69 @@
 ## What this covers
 
 Recovering the panel, a failed module page, an orphaned page, a removed module
-repository input, a previous generation and the flake path. It does not cover
-restoring application data because the base has no backup integration.
+repository input and a previous generation. It does not cover restoring
+application data; base omissions are on [Modular server](overview.md).
 
 ## Panel recovery
 
-The panel listens on port 8787 by default. If it does not start, inspect the
-unit and the build:
-
-```console
-systemctl status nix-web-gui
-journalctl -u nix-web-gui
-```
-
-Confirm the listen address, allowed group of the account and flake path on the
-Web panel page. `ojuny.webui.allowedGroups` defaults to `wheel`; a user outside
-the allowed groups is rejected by PAM login. `ojuny.webui.flakePath` defaults to
-`ojuny.repoPath`.
-
-After correcting the configuration, apply it with `sudo ojuny rebuild` or
-`sudo ojuny rebuild boot` when boot mode is needed.
+Panel startup diagnostics, options and login are on `nix-web-gui` in
+`nix-web-gui`; template panel defaults are on [Modular server](overview.md).
+Apply corrected configuration as described in `Build and rebuild` in `cli`.
 
 ## Failed module page
 
 A page installed under `modules/server/` can fail evaluation after a module
-update or a local edit:
+update or a local edit. Disable the service on its page, apply the change as
+described in `Build and rebuild` in `cli`, then use the check, reinstall and
+remove commands on [Server modules](modules.md).
 
-1. Disable the service on its page and apply with `sudo ojuny rebuild`.
-2. Run `server-modules check` to see the page state.
-3. Reinstall a stale page with
-   `server-modules reinstall <repo>:<id>`.
-4. Remove a page that is no longer wanted with
-   `server-modules remove <repo>:<id>`.
-5. Apply with `sudo ojuny rebuild`.
-
-If a page source input is missing, evaluation fails with the orphaned page
-assertion. Remove the page or restore the input.
-
-Installed pages are imported unconditionally so their options remain declared.
-Turning off `ojuny.servermodules.enable` suppresses the manifest and catalogue,
-but does not remove or disable installed pages. Disable or remove the page
-itself to resolve an evaluation failure caused by its backend.
+If a page source input is missing, evaluation fails with the orphaned-page
+assertion; remove the page or restore the input. The unconditional-import rule
+and the effect of disabling `ojuny.servermodules.enable` are on
+[Server modules](modules.md).
 
 ## Orphaned pages and removing a repository
 
-If a flake input or repository is removed while pages from it remain,
-evaluation fails and lists the orphaned file and removal command. Recover in
-this order:
-
-1. Remove every installed page from the repository with
-   `server-modules remove <repo>:<id>`.
-2. Remove the flake input from `flake.nix` or the Flake Inputs page.
-3. Run `nix flake lock`.
-4. Apply with `sudo ojuny rebuild`.
-
-The CLI refuses to remove a page while its enable assignment is true, while
-another installed page depends on it, and for meta-modules. Disable the service
-and remove member pages individually. Removals are staged with `git add -u`.
-
-A disabled repository is different from a removed one: its installed pages
-remain evaluable, `server-modules check` reports them, and you can re-enable the
-repository or remove its pages.
+The orphaned-page assertion and the removal order for a repository input are on
+[Server modules](modules.md). A disabled repository keeps its installed pages
+evaluable and is reported by `server-modules check`; a removed repository input
+requires removing its pages first.
 
 ## Rolling back a generation
 
-Every system generation remains available from the boot menu. Boot the
-previous generation when a new configuration fails to activate. A running
-system also supports rollback through the Ojuny CLI where the subcommand is
-available, for example:
+Generic generation rollback is on `Lifecycle operations` in `lifecycle`;
+rollback commands and modes are on `Build and rebuild` in `cli`. After a
+rollback, run `server-modules check` before installing or updating modules.
+Installed pages and the generated manifest belong to the rolled-back flake; a
+page written after that generation may not be present in the older tree and
+needs reinstall or removal.
 
-```console
-sudo ojuny rebuild rollback <generation>
-```
-
-After a rollback, run `server-modules check` before installing or updating
-modules. Installed pages and the generated manifest belong to the rolled-back
-flake; a page written after that generation may not be present in the older
-tree and will need to be reinstalled or removed.
-
-Rollback restores system configuration, not user data, module state under
-`/var/lib/ojuny`, caches, or files in the flake repository that are not
-tracked by Git.
-
-## Repository path and flake discovery
-
-The running system projects the installed flake path to
-`/etc/ojuny/flake-path` and sets `OJUNY_REPO_PATH` and `OJUNY_FLAKE`. If tools
-cannot find the flake, confirm those values and the `ojuny.repoPath` setting.
-`ojuny.repoPath` defaults to `repos/nix-flake` relative to the primary
-account's home; an absolute path is also accepted.
-
-The panel's `ojuny.webui.flakePath` overrides the path offered to a signed-in
-browser. Confirm it points at the live checkout before editing settings from
-the panel.
+Rollback restores system configuration, not module state under
+`/var/lib/ojuny`, caches or files in the flake repository not tracked by Git.
 
 ## Storage and service state
 
-There is no base backup option. Service modules manage their own state
-directories under `/var/lib/ojuny`. Rolling back the system does not restore
-that state or a database. Use the service's own backup or a separate backup
-process if you need to preserve it.
+Service modules manage their own state under `/var/lib/ojuny`. Rolling back the
+system does not restore that state or a database; use the service's own backup
+or a separate backup process. Base backup omissions are on
+[Modular server](overview.md).
 
-Mounts and shares are present but disabled by default. If a mount unit fails,
-check the mount options, device or remote export, and firewall or network path.
-Share directories are created by `systemd.tmpfiles`; group membership is a
-separate account edit.
+Mounts and shares, share directory creation and group membership are on
+[Modular server](overview.md); generic mount behavior and failure checks are on
+`Storage and mounts` in `storage`, and account membership is on
+`Users and accounts` in `users`.
 
 ## Limits
 
-- No built-in backup or restore for module data.
 - No automatic rollback of a failed service; roll back a generation or disable
-  the page and rebuild.
-- No silent rewrite of pages after priority, policy or backend version changes.
+  the page and apply the change as described in `Build and rebuild` in `cli`.
 - No factory-reset flow; provisioning a blank machine belongs to the Ojuny ISO
-  and `nix-connect`.
+  and `nix-connect`; generic reset routes are on `Lifecycle operations` in
+  `lifecycle`.
 - The recovery workflow has not been recorded end to end in the repository.
+
+Module system limits are on [Server modules](modules.md); base omissions are on
+[Modular server](overview.md).
 
 ## Sources
 

@@ -12,23 +12,13 @@ The README describes REpkg as an "automated re-packaging CLI for foreign-distro 
 
 ## Current state
 
-The repository has:
+The repository contains `README.md` with the title `# REpkg` and the one-line description above, `LICENSE`, and `.gitignore` for build and direnv outputs.
 
-- `README.md` with the title `# REpkg` and the one-line description above.
-- `LICENSE`.
-- `.gitignore` for build and direnv outputs.
-
-It does not have:
-
-- A `flake.nix`, package output, app, or release metadata.
-- A NixOS or Home Manager module, so there is no option such as an enable switch, package option, or template settings page entry.
-- Source code, a CLI parser, or an executable.
-- Documentation for input formats, generated derivations, dependency discovery, or verification.
-- Tests, CI workflows, or an issue-facing usage guide.
+It has no `flake.nix`, package output, app, or release metadata; no NixOS or Home Manager module or template settings switch; no source code, CLI parser, executable, or documentation for input formats, generated derivations, dependency discovery, or verification; and no tests, CI workflows, or issue-facing usage guide.
 
 ## Enablement and usage
 
-There is no Ojuny template settings switch, no flake input to enable, no module option, and no temporary `nix run` or `nix shell` command because the repository exposes no flake or package. It cannot be installed or run from this checkout.
+There is no Ojuny template switch, flake input, module option, or temporary `nix run` or `nix shell` command because the repository exposes no flake or package. It cannot be installed or run from this checkout.
 
 ## Limits
 

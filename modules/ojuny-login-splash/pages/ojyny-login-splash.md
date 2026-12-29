@@ -6,7 +6,7 @@
 
 `ojuny-login-splash` is a small Wayland client that draws a full-screen overlay with the Ojuny logo and `Welcome to Ojuny` while mango and dms start. It exits on a timer, on Esc, or when another process sends `--quit`.
 
-This page covers the command line flags, animation and fade modes, the Home Manager and NixOS modules, the user service, asset generation and tips, rendering and performance behavior, and the current limits.
+The page covers command line flags, animation, modules and the user service, assets and tips, rendering and performance, and limits.
 
 ## Requirements
 
@@ -40,24 +40,24 @@ ojuny-login-splash [options]
 
   --seconds N   exit after N seconds
   --fade N      fade and grow over N seconds instead of rotating
-  --fade-in N   asset fade-in over N seconds (default 0.3)
-  --fade-out N  fade out over N seconds before the timer exits (default 0.3)
+  --fade-in N   asset fade-in duration
+  --fade-out N  asset and background fade-out duration
   --quit        stop all running instances
   --help        show help
   --version     show the version
 ```
 
-`--seconds` and `--fade-in` and `--fade-out` accept zero. `--fade` requires a positive number. Negative, non-numeric or unknown arguments print usage to standard error and exit with code 2. `--help` and `--version` exit 0.
+`--seconds`, `--fade-in` and `--fade-out` accept zero. `--fade` requires a positive number. Negative, non-numeric or unknown arguments print usage to standard error and exit with code 2. `--help` and `--version` exit 0.
 
 ## Animation and fade behavior
 
-The default rotation animation moves the logo by 60 degrees over 0.7 seconds with smoothstep easing, holds for 0.3 seconds, then starts the next 60 degree step. The logo and text fade in over `--fade-in`, default 0.3 seconds. A timed exit fades the assets and background out over `--fade-out`, default 0.3 seconds.
+The default rotation animation moves the logo by 60 degrees over 0.7 seconds with smoothstep easing, holds for 0.3 seconds, then starts the next 60 degree step. The logo and text fade in over `--fade-in` (default 0.3 seconds). A timed exit fades the assets and background out over `--fade-out` (default 0.3 seconds).
 
 `--fade N` disables rotation. The logo and text fade from alpha 0 to 1 and grow from scale 0.85 to 1.0 over N seconds, and the final frame is kept. `--fade-in` and `--fade-out` work in both rotation and fade modes. Set either to 0 to disable it.
 
 Esc and `--quit` exit immediately; the timed fade-out does not delay them. The background fade uses the alpha channel of the EGL buffer. When the driver does not provide an alpha config, the background stays opaque while the assets still fade.
 
-Frames are paced by `wl_surface.frame` callbacks at the output refresh rate. There is no fixed frame rate. The animation clock is `CLOCK_MONOTONIC`, and a missed frame drops rather than slowing the animation.
+Frames are paced by `wl_surface.frame` callbacks at the output refresh rate. There is no fixed frame rate. The animation clock is `CLOCK_MONOTONIC`; a missed frame drops rather than slowing the animation.
 
 ## Quitting instances
 
@@ -65,7 +65,7 @@ Frames are paced by `wl_surface.frame` callbacks at the output refresh rate. The
 
 Each running instance creates `$XDG_RUNTIME_DIR/ojuny-login-splash/<pid>.sock` with mode 0600. If `XDG_RUNTIME_DIR` is unset, the code falls back to `/tmp/ojuny-login-splash-<uid>`. `--quit` must run with the same runtime directory as the service.
 
-Esc is read from an exclusive layer-surface keyboard grab. It exits when the compositor delivers key code 1 in the pressed state.
+Esc is read from an exclusive layer-surface keyboard grab and requires the compositor to grant that focus. It exits when the compositor delivers key code 1 in the pressed state.
 
 ## Home Manager and NixOS modules
 
@@ -197,9 +197,9 @@ EGL, GLES2 and wayland-egl are loaded with `dlopen`. The renderer uses one EGL d
 
 ## Performance
 
-The documented budget is under 30ms from process start to Wayland connect, under 100ms from connect to the first shm frame, and under 300ms from the first shm frame to the first EGL frame on old software rendering. Steady state is one clear and two textured quads per frame, paced by frame callbacks.
+The documented budget is under 30ms from process start to Wayland connect, under 100ms from connect to the first shm frame, and under 300ms from the first shm frame to the first EGL frame on old software rendering. Steady state is one clear and two textured quads per frame, paced by frame callbacks. The time-based animation drops missed frames instead of slowing down.
 
-The animation is time-based, so a missed frame drops instead of slowing it down. The steady draw path has no allocations, toolkit or event loop library. The first shm frame uses one full-size buffer until the first EGL frame is shown, about 33MB temporarily at 4K. The 512px logo with its border is about 2MB. EGL startup on llvmpipe can take a few hundred milliseconds on old hardware, which delays only the animation.
+The steady draw path has no allocations, toolkit or event loop library. The first shm frame uses one full-size buffer until the first EGL frame is shown, about 33MB temporarily at 4K. The 512px logo with its border is about 2MB. EGL startup on llvmpipe can take a few hundred milliseconds on old hardware, which delays only the animation.
 
 The splash logs first shm and first EGL frame timings. Run with `--seconds 3` and read journal or stderr. To exercise the software path:
 
@@ -211,13 +211,7 @@ Mesa tries hardware drivers and falls back to llvmpipe; the app does not branch 
 
 ## Limits
 
-- Wayland only. It requires `zwlr_layer_shell_v1`.
-- Without Mesa EGL the animation is unavailable; the static shm frame remains.
-- Esc requires the compositor to grant exclusive keyboard focus to the layer surface.
-- `--quit` must use the same `XDG_RUNTIME_DIR` as the running instance.
-- Background fade needs an EGL buffer alpha configuration; without it the background stays opaque while assets fade.
 - There is no cursor hiding.
-- `--fade` must be positive; timed exit fade-out is skipped for Esc and `--quit` by design.
 - The recorded test run is local to the repository and covers one machine; no broad hardware matrix is recorded.
 
 ## Sources

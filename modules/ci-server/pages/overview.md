@@ -8,7 +8,7 @@
 Hydra, `nix-cache-discovery`, `nix-web-gui` and `nix-connect` on one NixOS
 host. It follows the Ojuny template shape so the installer and deployment
 surfaces work with it. This page covers the feature set, deploy methods,
-quickstart, requirements, first boot and limits.
+quickstart, requirements, first boot, pre-deployment checks and limits.
 
 ## Features
 
@@ -28,15 +28,15 @@ quickstart, requirements, first boot and limits.
 
 ## Deploy methods
 
-- Run `nix run .#setup` on an existing target. It clones a fork, generates the
-  hardware, user and host modules and offers a rebuild.
+- Run `nix run .#setup` on an existing target; generic setup details and
+  generated files are on `Setup script install` in `install`.
 - Use `nix-connect` to discover the target, pair it, install the fork and update
-  it over the LAN.
+  it over the LAN; behavior is on `nix-connect` in `nix-connect`.
 - Use `nix run .#prepare-repo -- ...` and
-  `nix run .#regenerate-hardware -- ...` as installer-facing applets.
-- Install through an ojuny-installer ISO. The installer finds the
-  configuration through `flake.modules.nixos.system-configuration`, `users`,
-  `host-imports`, `system-hardware` and `system-bootloader`.
+  `nix run .#regenerate-hardware -- ...` as installer-facing applets; their
+  contract is on `Flake module contract` in `core`.
+- Install through an ojuny-installer ISO. Generated module discovery follows
+  `Flake module contract` in `core`.
 - Build a Proxmox image with:
 
   ```console
@@ -58,21 +58,17 @@ The older custom `provision`, `install`, `remote-setup`, `remote-install` and
 4. Optionally add rows to `ci.jobs.extraRepositories` for forks and test
    branches, or edit them later on the Jobs page.
 5. Save the flake.
-6. Run `nix run .#setup` on the target. It writes the account page, the
-   hardware module, host wiring and the `nix-connect` registration, then
-   offers a rebuild.
-7. Apply changes with `sudo ojuny rebuild` or `sudo ojuny rebuild boot` as
-   appropriate.
+6. Run `nix run .#setup` on the target as described in `Setup script install`
+   in `install`.
+7. Apply changes with `sudo ojuny rebuild`; rebuild modes are on `Build and
+   rebuild` in `cli`.
 
-After reboot, open `http://<host>:8787`. The web GUI edits custom repositories,
-Hydra, the builder, the cache, storage, network and `nix-connect`. It is
-reachable on `ci.network.interface` and should stay on a trusted LAN. Root
-login stays disabled. The main account is the one written by setup or the
-installer.
+After reboot, open `http://<host>:8787`. CI-specific pages, option defaults and
+validation are on [CI server settings](settings.md).
 
 ## Requirements
 
-- Nix with flakes enabled.
+- Generic setup prerequisites are on `Setup script install` in `install`.
 - A trusted LAN. Hydra and the web GUI are limited to `ci.network.interface`;
   the cache and `nix-connect` are limited to the ranges and interface they
   open.
@@ -87,43 +83,25 @@ installer.
 
 ## CI repositories and jobset
 
-The standard jobset list lives in `lib/jobsets.nix` and includes the Ojuny
-product repositories and `ojuny-ci-server`. Each jobset points at a flake and
-uses its `hydraJobs` output. Set `ci.git.username` to test forks of the
-standard repositories under your account, or add a row to
-`ci.jobs.extraRepositories` for any other repository and revision.
-
-The server builds target directories under `ci/<target>` by default
-(`ci.jobs.useCiTargets = true`). The `build`, `checks`, `vmTests` and
-`installReport` targets are enabled by default; ISO, persistent image,
-reproducibility and acceptance are off. `ojuny-pentest-server` is disabled by
-default because `main` has no flake at the evaluated revision.
-
-Hydra runs on port 3000 with a declarative jobset applied by the
-`ojuny-ci-jobsets` service and refreshed daily by a timer. The local builder
-uses dynamic PSI admission and reports supported systems and features to the
-queue runner. Remote builder hosts are not configured on the server; a builder
-host runs `services.hydra-builder` against the queue runner gRPC endpoint.
-
-The cache is `nix-cache-discovery` on port 5055 (LAN-only by default), and
-PostgreSQL backs Hydra. See [CI server settings](settings.md) for option values
-and [CI server operations](operations.md) for upgrades, coverage, backup, store
-repair, queue maintenance and troubleshooting.
+The standard jobset list lives in `lib/jobsets.nix`; each jobset points at a
+flake and uses its `hydraJobs` output. Set `ci.git.username` to test forks of
+the standard repositories, or add rows to `ci.jobs.extraRepositories`.
+Target layout, target and system switches, repository overrides, extra
+repository rules and jobset names are on [CI server settings](settings.md).
+Hydra, the local builder, the cache and PostgreSQL wiring are described there;
+`CI server operations` in `ci-server` covers upgrades, backup, store repair,
+queue maintenance and troubleshooting.
 
 ## Pre-deployment checklist
 
 Before the first deployment:
 
 1. Run `nix flake lock` and commit the lock.
-2. Set the required settings: `ci.git.username`, the account page credentials,
-   `ci.hydra.adminPasswordHash`, `ci.network.interface`, `ci.hostName`, and
-   `ci.nixConnect.registration.repository` if the server should register a
-   public fork.
-3. Optionally set repository overrides, extra repositories, disabled
-   repositories, storage mounts, web GUI settings, builder settings and
-   `nix-connect` settings.
-4. Evaluate with `nix run .#check` and `nix flake check`.
-5. Check the generated jobset contract:
+2. Complete the settings in Quickstart, adding `ci.network.interface`,
+   `ci.hostName` and optional registration; optional settings are on
+   `CI server settings` in `ci-server`.
+3. Evaluate with `nix run .#check` and `nix flake check`.
+4. Check the generated jobset contract:
 
    ```console
    nix build .#packages.x86_64-linux.jobsets-json
@@ -132,9 +110,9 @@ Before the first deployment:
 
    This evaluates every repository's `hydraJobs` and needs network access. It
    is not part of the sandboxed flake check.
-6. Build the server toplevel with
+5. Build the server toplevel with
    `nix build .#nixosConfigurations.ci.config.system.build.toplevel`.
-7. Install the target through `nix-connect` or the setup app and confirm the
+6. Install the target through `nix-connect` or the setup app and confirm the
    hardware and disk layout first.
 
 ## Known unverified paths
@@ -156,22 +134,17 @@ runtime-tested:
 
 ## Limits
 
-- Hydra and the web GUI are LAN services over plain HTTP by default. Public
-  HTTPS exposure needs a reverse proxy, TLS and `ci.webGui.secureCookie`, and
-  is out of scope for this repository.
-- Do not expose the cache or `nix-connect` ports to the internet.
+- Hydra and the web GUI are LAN services over plain HTTP by default; public
+  HTTPS exposure is out of scope for this repository.
 - No auto-update; updates run through `nix-connect` or a rebuild.
-- Remote Hydra builders are not configured over SSH and are not managed on the
-  server.
-- The aarch64 builder is a TCG guest, not a native aarch64 host, and startup
-  requires a bootstrap generation before enabling aarch64 jobs.
-- No backup automation; the flake, Hydra database and artifacts path are backed
-  up manually. The Nix store is reproducible from the flake.
 - No high-availability clustering or multi-server distribution.
-- Storage rejects network filesystems on `/nix`, `/var/lib/postgresql` and
-  `/var/lib/hydra`.
 - The repository has not recorded a full hardware/KVM end-to-end campaign for
   the unverified paths above.
+
+Tool limits are on `nix-web-gui` in `nix-web-gui`, `nix-cache-discovery` in
+`nix-cache-discovery` and `nix-connect` in `nix-connect`. Storage, backup,
+aarch64 and store-maintenance limits are on `CI server settings` and `CI server
+operations` in `ci-server`.
 
 ## Sources
 

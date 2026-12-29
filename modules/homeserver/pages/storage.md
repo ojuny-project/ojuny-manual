@@ -24,8 +24,6 @@ devices do not fail the unit. The module enables exFAT, F2FS and NTFS support
 and installs tools for btrfs, LUKS, DOS/EFI filesystems, ext filesystems,
 exFAT, F2FS, NTFS, rsync, SMART and XFS.
 
-There is no RAID or ZFS pool management. Data disks are mounted directly.
-
 ## Shares
 
 The Shares page configures NFS exports and SFTP access. Both are off by
@@ -92,17 +90,13 @@ Service backends append their database names with `lib.mkAfter`.
 
 ## Backup scope
 
-Server backups include `/etc` and `/var/lib/ojuny` by default. The default
-exclude list is `/var/lib/ojuny/restic` and `**/.cache`. Media services add
-the media library root to excludes and include the media config root. The
-client restic repository directory is excluded from server backups.
-
-Database dumps are written to `/var/lib/ojuny/backup/dumps` by default and are
-included automatically when database dumps are enabled. See [Backup](backup.md).
+Server backup paths, excludes, database dumps and the backup of media and
+client repositories are described on [Backup](backup.md).
 
 ## Limits
 
-- No pool creation, snapshots, RAID or ZFS management.
+- No pool creation, snapshots, RAID or ZFS management; data disks are mounted
+  directly.
 - No SMB support in the current source despite the storage document.
 - NFS clients default to everyone when the clients field is empty; set an
   explicit network for a restricted export.

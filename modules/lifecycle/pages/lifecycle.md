@@ -41,7 +41,7 @@ $ sudo find /home -mindepth 1 -maxdepth 1 ! -name lost+found -exec rm -rf -- {} 
 $ sudo systemctl reboot
 ```
 
-`sudo ojuny rebuild boot` makes the new generation the boot default and leaves the running session alone until reboot. Use `sudo ojuny rebuild` instead only when the running system should switch immediately.
+The manual fallback runs a boot-mode rebuild; see the `Build and rebuild` page in the `cli` module for rebuild modes.
 
 ## Factory reset
 
@@ -88,7 +88,7 @@ The script's own build step runs a boot-mode build. For a manual boot-mode rebui
 
 A full reset is a reinstall through the template setup path. It does not keep the user or their files. Back up anything that must survive first.
 
-Boot the Ojuny ISO and run the template setup path, or use the setup script on an existing NixOS install. The installer routes are the attended ISO, unattended ISO, offline images, minimal installer, setup script and nix-connect. Whole-disk install paths erase the target disk.
+Boot the Ojuny ISO and run the template setup path, or use the setup script on an existing NixOS install. The `install` module covers the installer routes; whole-disk install paths erase the target disk.
 
 The Home Server template does not provide a custom factory-reset or disk-replacement flow. Those belong to the ISO or nix-connect install and recovery routes.
 
@@ -97,28 +97,14 @@ The Home Server template does not provide a custom factory-reset or disk-replace
 NixOS generations are complete bootable systems. They are not incremental snapshots and do not need a snapshot daemon, a recovery flow or a restore step.
 
 - Every retained generation boots at normal speed.
-- Any generation can be selected from the bootloader at any time.
-- Switching back and forth is supported.
-- A failed update or rebuild is recovered by rebooting into the previous generation.
-- The previous generation is a normal, usable system with its own users, services and configuration.
+- Any generation can be selected from the bootloader at any time, and switching back and forth is supported.
+- A failed update or rebuild is recovered by rebooting into the previous generation, which is a normal usable system with its own users, services and configuration.
 
-The template sets `boot.loader.systemd-boot.configurationLimit = 50`, so the boot menu keeps up to 50 newest generations. Older generations disappear when garbage collected. Keep at least one known good generation when testing a large update.
+The boot generation limit is set in the system configuration; see the `System configuration` page in the `core` module. Older generations disappear when garbage collected, so keep at least one known good generation when testing a large update.
 
-List generations and roll back:
+List generations and roll back with `ojuny flake generations`, `sudo ojuny flake rollback [generation]`, or `sudo ojuny rebuild rollback [generation]`. The `Build and rebuild` page in the `cli` module covers the rollback prompt, generation argument rules, rebuild modes, and exit codes.
 
-```console
-$ ojuny flake generations
-$ sudo ojuny flake rollback
-$ sudo ojuny flake rollback 5
-$ sudo ojuny rebuild rollback
-$ sudo ojuny rebuild rollback 5
-```
-
-`sudo ojuny flake rollback` requires root. Without a generation it prompts for the previous generation, the booted generation, or a number of generations back. Pass a generation number to skip the prompt. `sudo ojuny rebuild rollback` delegates to the same rollback path.
-
-Rollback restores system state. It does not restore user files, Flatpak applications, or an imperative password change. A mutable account survives a rollback because it is not part of the generation. The settings GUI password value is a hash in the users module and rolls back with the configuration, because `users.mutableUsers` is `false` by default.
-
-`sudo ojuny rebuild` is the switch action. `sudo ojuny rebuild boot` builds and makes the new generation the boot default without switching the running system. `ojuny rebuild test` builds and tests until the next reboot. The CLI does not reload the desktop session itself; `nix-settings-gui` owns the reload, splash and terminal pause when a rebuild is started from the GUI.
+Rollback restores system state only. It does not restore user files, Flatpak applications, or an imperative password change. A mutable account survives a rollback because it is not part of the generation. The settings GUI password value is a hash in the users module and rolls back with the configuration, because `users.mutableUsers` is `false` by default.
 
 ## First boot, commit and reload
 
@@ -135,7 +121,7 @@ $ git commit -m "configure ojuny"
 
 If the install used a prepared template or an origin, push the commit to your fork. Without an origin, the repository stays local. If the fork still has the upstream template as `origin`, local commits stay local by design and `git push` is rejected; point `origin` at your own fork to push. A per-device branch keeps machines from sharing changes unintentionally.
 
-The desktop reads generated files from the Nix store and does not reload the shell by itself after activation. Restart the shell with `ojuny dux restart`, or log out and back in. Restarting the compositor closes every window in the session.
+The desktop reads generated files from the Nix store and does not reload the shell by itself after activation; shell and compositor reload behavior is on the `Configuration` page in the `ojuny-desktop` module.
 
 ## Remote deployment scripts (deprecated)
 
@@ -155,8 +141,7 @@ The generated hardware for a prepared remote machine enables `ojuny.network.depl
 - A repository stored under `/home` is deleted by handover and must be cloned again.
 - Factory reset replaces repository contents and preserves the current configuration module plus hostname and state version. Custom configuration should be reviewed before and after.
 - Full reset destroys the target system and user data. It requires the ISO or setup path, or nix-connect.
-- Rollback restores system generations only. It does not restore user files, Flatpaks or mutable account state.
-- Old generations disappear when garbage collected. Retention is limited by `configurationLimit` and garbage-collection settings.
+- Rollback scope and generation retention are under NixOS generations and on the `System configuration` page in the `core` module.
 - The remote deployment scripts are deprecated and untested in this pass. Use nix-connect instead.
 - No handover, factory reset or remote deployment has a recorded end-to-end run in the repository documentation.
 

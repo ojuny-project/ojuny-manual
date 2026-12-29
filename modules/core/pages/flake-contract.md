@@ -41,7 +41,7 @@ If more than one file declares the same module, an interactive caller is asked t
 
 The same backend exports `OJUNY_REPO_PATH` and `OJUNY_FLAKE` as environment variables and writes `/etc/ojuny/flake-source` as a link to the source that built the system. The source marker does not store state versions; setup evaluates the source when it needs them.
 
-The `ojuny` CLI resolves its flake root from `--flake` or `OJUNY_FLAKE` first, then `/etc/ojuny/flake-path`, then the flake path in `~/.config/nix-settings-gui/config.json`, then the current Git root, and finally `~/repos/nix-flake`. The flake path on the settings menu is on [System configuration](configuration.md).
+The `ojuny` CLI resolves its flake root through `--flake`, `OJUNY_FLAKE`, `/etc/ojuny/flake-path`, the settings config, the Git root and a fallback clone path; the exact order and validation are on the `ojuny CLI` page in the `cli` module. The flake path on the settings menu is on [System configuration](configuration.md).
 
 ## Preparation applications
 
@@ -61,25 +61,19 @@ A template may expose its preparation as `nix run` applications. An installer bu
 
 `ojuny-bootorder` uses the installer's environment contract: `OJUNY_BOOTORDER_MODE`, `OJUNY_BOOT_MOUNT`, `OJUNY_RECOVERY_ENABLED`, and `OJUNY_BOOTORDER_PREVIOUS`. In service mode it can create the Linux Boot Manager entry and the Ojuny Recovery entry when missing, then maintain the firmware boot order.
 
-A template that needs different preparation exposes the application and keeps that preparation in its own repository. When an application exists, it is preferred. When it is absent, an ISO built with the same template shape uses its bundled fallback. An installer built for a different shape, such as `nix-connect`'s generic path, needs the applications.
-
 ## Live image base
 
 The live image base lives in the template backend, for example `modules/backend/liveimg.nix`. It declares `flake.modules.nixos.liveimg-base` and imports the modules the live image keeps while excluding the build host's hardware and the ordinary install boot layout. `ojuny-liveimg` reads that module directly and stops when it is missing. There is no fallback path for it; a template without the module cannot serve as a live image base.
 
 ## Constraints
 
-- Follow the settings GUI limitations: annotated options stay in a plain attribute set or directly inside `lib.mkIf`. Do not nest annotated options in a list, `map`, `forEach`, `lib.mkMerge`, or `lib.optionalAttrs`.
-- Do not change `nix-settings-gui/src/scan.rs` to descend into lists or apply nodes. Change the module shape instead, so the scanner still sees the annotations in source order.
+- Generated settings and hardware modules follow the `@menu` and `@option` rules on the `Menu and option annotations` page in the `settings-menu` module. Do not change the scanner to accept a different shape.
 - A generated module must still be collected by the fork's flake and imported by the host imports module. The fallback files are collected by the template's `import-tree ./modules`; a fork with another collection mechanism must keep the same module names and collect the generated files.
 
 ## Limits
 
-- Omni-compatibility across template shapes is not guaranteed. Installers built without the matching shape need the template's `prepare-repo` and `regenerate-hardware` applications, and `nix-connect` recognizes an Ojuny template only when both exist.
-- Duplicate module declarations are resolved silently in unattended installers by choosing the first sorted path. Use `--select` with `prepare-repo` when the choice matters.
-- `liveimg-base` has no fallback, and multiboot stays off when its module or option is absent.
-- Generated files keep their discovered location. A hand-written template file is not rewritten merely because a fallback path differs from the layout in use.
 - The contract is verified by repository checks and static tooling; no end-to-end install against every supported fork layout is recorded.
+- Preparation fallback and omni-compatibility limits are under Preparation applications; duplicate selection, live image base and discovered-file location behave as described above.
 
 ## Sources
 

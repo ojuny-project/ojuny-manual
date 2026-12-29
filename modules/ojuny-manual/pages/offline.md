@@ -6,24 +6,22 @@
 
 The Ojuny manual ships as a Nix package with the built HTML book, the Markdown tree, a launcher, a desktop entry, an icon, and an `fzf` and `bat` TTY reader. The package needs no Ojuny desktop, no `ojuny` command, no D-Bus session, no portal and no network.
 
-This page covers the launcher options, reading in a terminal, opening from the desktop, serving the book locally, temporary use, building from source, installation through the Ojuny template, modular manual sets and custom modules, and current limits.
+It covers launcher commands, terminal and desktop reading, local serving, temporary and template installation, source builds, modular manual sets and custom modules.
 
 ## Launcher commands
 
-The `ojuny-manual` launcher has six behaviors:
-
 ```sh
-ojuny-manual          # pick the reader from the session
-ojuny-manual --gui    # open the HTML book in a browser
-ojuny-manual --tty    # force the terminal chapter picker
-ojuny-manual --path   # print the installed Markdown directory
-ojuny-manual --list   # print chapter titles, one per line
-ojuny-manual --serve  # serve the HTML book on 127.0.0.1
+ojuny-manual
+ojuny-manual --gui
+ojuny-manual --tty
+ojuny-manual --path
+ojuny-manual --list
+ojuny-manual --serve
 ```
 
-With no option the launcher checks the session. If standard output is a terminal and neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, it opens the TTY chapter picker. Otherwise it behaves like `--gui`.
+With no option the launcher checks the session. If standard output is a terminal and neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, it opens the TTY chapter picker; otherwise it behaves like `--gui`.
 
-`--path` and `--list` only inspect the installed tree. `--path` prints the directory holding `SUMMARY.md` and the chapter files. `--list` reads `SUMMARY.md` and prints each chapter title on its own line without opening a reader. Neither opens a browser or terminal UI.
+`--path` prints the directory holding `SUMMARY.md` and the chapter files. `--list` reads `SUMMARY.md` and prints each chapter title on its own line without opening a reader. Neither opens a browser or terminal UI.
 
 `-h` and `--help` print usage. An unknown option prints usage to standard error and exits 2. A missing book index or chapter list exits 1 with a message naming the missing path.
 
@@ -89,7 +87,7 @@ inputs.ojuny-manual.url =
   "tarball+https://github.com/ojuny-project/ojuny-manual/releases/download/vX.Y.Z/ojuny-manual-flake.tar.gz";
 ```
 
-The release flake exposes packages only, not the modular source tree.
+The release flake exposes packages only, not the module catalog, sets or builders.
 
 ## Build from source
 
@@ -106,7 +104,7 @@ For the HTML book alone, with `mdbook` on `PATH`:
 mdbook build
 ```
 
-The output lands in `book/`, which is ignored by Git. The flake also exposes `packages.<system>.book` for the full HTML book, and `packages.<system>.default` for the complete offline package. The default app points at the packaged launcher.
+The output lands in `book/`, which is ignored by Git. The default app points at the packaged launcher.
 
 ## Modular manual sets
 
@@ -140,14 +138,7 @@ Module pages are copied into the composed book under their module id. Relative l
 
 ## Limits
 
-- The package and launcher checks pass, but the TTY reader has not been run in a live terminal session; the recorded check uses stub `fzf` and `bat` binaries.
 - The offline book covers only the modules and sets configured in the build. A custom module or set is included only when its module id is present and its pages are listed in the manifest.
-- Repository links and the project site require network access. The HTML book is built by `mdbook` with its normal browser assets and navigation.
-- The offline package does not bundle a browser. `--gui` relies on `xdg-open` or `$BROWSER` and prints the index path when neither opens.
-- The TTY reader needs `fzf` and `bat` and uses their colors and key bindings. The manual does not configure either tool.
-- `--serve` needs `python3`, binds only to `127.0.0.1`, and runs in the foreground until interrupted.
-- The book alone requires `mdbook` on `PATH` and writes to `book/`.
-- The release flake tarball contains packages only and does not expose the module catalog, sets or builders.
 
 ## Sources
 

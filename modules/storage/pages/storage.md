@@ -4,7 +4,7 @@
 
 ## What this covers
 
-The Mounts page and its mount editor, internal data mounts, external media automounting and write-cache behavior, filesystem maintenance, installer second `/home` drives, swap, LUKS2 encryption, the `ojuny disk` commands, and the Home Server storage variant. It does not cover partitioning a new install or bootloader setup.
+The Mounts page and its mount editor, internal data mounts, external media automounting and write-cache behavior, filesystem maintenance, pointers to install-time storage rules, the `ojuny disk` commands, and the Home Server storage variant. It does not cover partitioning a new install or bootloader setup.
 
 ## Core filesystems and the Mounts page
 
@@ -56,43 +56,23 @@ The mount options contain `sync`; `hdparm -W` reports write-caching off when the
 - **Periodic TRIM** (`services.fstrim.enable`) is on by default and runs `fstrim` on a timer. A per-mount `discard` option is the alternative.
 - **btrfs scrub** (`services.btrfs.autoScrub.enable`) is off by default.
 
-## Home drives, swap, and encryption
+## Install-time storage
 
-The attended and unattended installers can place `/home` on a second drive. The default is `none`, keeping `/home` on the root filesystem.
+Install-time `/home` drive modes, swap, LUKS2 root and home rules, BIOS keyfile and firmware choices are owned by the `install` module: shared rules are on the `Install routes overview` page, attended flow on the `Attended ISO install` page, unattended flags on the `Unattended ISO install` page, and minimal flow on the `Minimal installer` page. The generated hardware module records `fileSystems."/home"` and open LUKS device lines; the LUKS device-line rule is on the `Setup script install` page in the `install` module.
 
-- **reformat**: destroys the selected whole disk, writes one GPT partition, and formats it as ext4, btrfs, xfs, or f2fs. `Encrypt home` optionally wraps that partition in LUKS2.
-- **existing**: mounts an existing ext4, btrfs, xfs, or f2fs partition without formatting it, or opens an existing `crypto_LUKS` partition with its passphrase.
-
-For a reformatted home with plain root, encryption requires a home passphrase. With an encrypted root, the home drive reuses the root passphrase so one key unlocks both. With an existing LUKS home and encrypted root, the entered passphrase opens the partition; when it differs from the root passphrase, the installer adds the root passphrase as a second key using a temporary mode-`0600` key file that is deleted immediately. No persistent keyfile is written, and the boot passphrase is prompted by initrd.
-
-The installer mounts the home drive before hardware generation, so the generated hardware module records `fileSystems."/home"`. It renames a single existing top-level user directory to the primary account and recursively sets ownership to `1000:100`. vfat and NTFS home partitions are rejected because they cannot carry POSIX ownership. The home page is disabled when the partition page already reuses a `/home` partition, and using the target disk, live medium, mounted devices, removable or USB media, or the ESP as the home drive is refused.
-
-The attended installer supports EFI with systemd-boot and BIOS with GRUB on `x86_64-linux`; an `aarch64-linux` image is UEFI-only. Every install mode offers the same swap choice: none, swap without hibernate, or swap with hibernate. The unattended wrapper exposes `--swap-size` with default `0` (disabled). LUKS2 root encryption is optional in attended installs and via `--encrypt` in unattended installs (with `--encryption-passphrase`). On `x86_64-linux`, BIOS installs use GRUB with a generated keyfile for encrypted boot; UEFI uses systemd-boot.
-
-The hardware generator also writes one `boot.initrd.luks.devices."<mapper>".device` line per open LUKS device using the encrypted parent partition's UUID rather than the filesystem UUID inside the mapper. This includes encrypted swap so stage 1 can unlock it. Lines already present in the generated hardware config are not duplicated.
-
-Separately, the System settings page exposes `boot.zswap.enable`, off by default. When enabled, zswap uses `zstd`, the shrinker is on, the accept threshold is 90 percent, and the pool size defaults to 25 percent of RAM. Transparent huge pages default to `madvise`.
+Swap compression and memory tuning settings are covered on the `System configuration` page in the `core` module.
 
 The Console template's auto-login logs the account in without the greeter but does not unlock a LUKS volume; the disk password or key file is still required at boot.
 
 ## Runtime disk commands and disk images
 
-`ojuny disk` wraps `udisksctl` for removable storage. It changes only the running system:
-
-```sh
-ojuny disk list
-ojuny disk mount <device>
-ojuny disk unmount <device>
-ojuny disk eject <device>
-```
-
-`ojuny disk eject` powers the device off through `udisksctl` and is marked destructive in the command catalog, so check the device path before running it. `ojuny disk list` uses `lsblk`. `ojuny status` also prints disk usage for `/`.
+`ojuny disk` wraps `udisksctl` for removable storage and changes only the running system. The `Commands` page in the `cli` module lists the `disk` commands; `ojuny disk eject` powers the device off and is destructive, so check the device path first. `ojuny status` also prints disk usage for `/`.
 
 `ojuny-mount-image` opens disk images read-only: it attaches the image, waits for partition nodes, and mounts the first ISO9660 or UDF filesystem before falling back to another filesystem. A hybrid image with an EFI partition therefore opens its ISO root, not the EFI partition. If no partition node appears, it falls back to the read-only disk image mounter. The mount opens in the file manager or reports through a notification.
 
 ## Windows and dual-boot notes
 
-Windows NTFS is never resized by Ojuny. Shrink the Windows partition in Windows Disk Management before starting the installer, and export the BitLocker recovery key first when BitLocker is enabled. A forced Linux-side NTFS shrink can leave Windows unbootable. The attended installer can shrink XFS, EXT4, BTRFS, f2fs, and vfat partitions in alongside mode, not NTFS. Install Windows first; Windows recreates the ESP when it installs. Do not resize the 200 MiB Windows ESP. The installer creates a 4 GiB Ojuny ESP in the replaced partition and leaves the Windows ESP unassigned. The whole-disk and unattended paths wipe the disk and are not dual-boot paths.
+Windows partition shrinking, BitLocker precautions, ESP layout, and dual-boot installer limits are on the `Multiboot` page in the `multiboot` module.
 
 ## Home Server storage variant
 
@@ -110,10 +90,9 @@ PostgreSQL and MariaDB database lists are managed on the Databases page; the eng
 
 - The sync mount option waits for device acknowledgement, not commit. Only a drive whose write cache was disabled gives the media guarantee. Devices that reject the ATA write-cache command keep their volatile cache: `hdparm -q -W0` fails quietly, the mount stays synchronous, and data can still be lost from the device cache on a yank.
 - Filesystems mounted from `/etc/fstab` are excluded from udisks mount option overrides; the switches apply to dynamic udisks mounts used by devmon, gvfs, and `udisksctl`. Optical drives and internal drives are not matched. Mounts through a setuid `udevil` bypass udisks, though NixOS does not make `udevil` setuid.
-- A second `/home` drive is a single whole disk or a single existing partition. There is no home RAID, LVM, ZFS, or multi-device btrfs. vfat and NTFS home partitions are rejected. LUKS2 is offered for root and the optional home drive; the installer pages do not describe a separate swap encryption option.
+- Install-time `/home` drive, swap and LUKS limits are on the `Install routes overview` page in the `install` module.
 - The mounts widget refuses relative, duplicate, and reserved-path mountpoints and does not model every possible mount field; unknown fields are preserved but not shown.
 - Home Server has no RAID or ZFS pool management, and Samba passwords are imperative.
-- No live mount, removable-media copy, home-drive install, or LUKS unlock is recorded for this manual page.
 
 ## Sources
 

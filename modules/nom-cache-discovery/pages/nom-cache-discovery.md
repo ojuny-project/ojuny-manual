@@ -6,7 +6,7 @@
 
 `nom-cache-discovery` is the Ojuny fork of `nix-output-monitor`, also called `nom`. It watches Nix build output and draws a live tree of builds, downloads and uploads. The fork adds source resolution for a loopback Nix cache proxy: when Nix shows a download from `127.0.0.1` or another loopback address, `nom` asks the proxy which upstream cache supplied each store path and displays the real source instead of the proxy address.
 
-The Ojuny template installs this fork through its overlay and runs it with the `nix-cache-discovery` LAN cache. This page covers commands, piping, the discovery protocol and current limits.
+The page covers commands, piping, the discovery protocol, Ojuny integration and limits.
 
 ## Running
 
@@ -57,7 +57,7 @@ The source is a host name or URL recorded by the proxy, such as `cache.nixos.org
 
 The HTTP client ignores `http_proxy`, `https_proxy` and similar environment variables so loopback proxy requests are always direct. Request timeout is 1 second, refresh interval is 1 second, and a proxy that does not answer info is retried every 5 seconds. HTTP errors are swallowed and leave the fallback label in place. A missing or failed proxy never fails the build.
 
-Each resolver keeps a per-run map of source attributions. The proxy publishes only recent sources, so an attribution once recorded is kept even if the hash drops out of a later sources response. A separate resolver is created for each run, and each run gets its own pollers.
+Each resolver keeps a per-run map of source attributions. The proxy publishes only recent sources, so an attribution once recorded is kept even if the hash drops out of a later sources response. A separate resolver is created for each run, and each run gets its own pollers. Discovery runs only while the `nom` process is active.
 
 ## Ojuny integration
 
@@ -74,21 +74,15 @@ nix build github:ojuny-project/nom-cache-discovery
 
 The tree shows one node per derivation, with dependencies below it. It tries to keep the most relevant part of the graph visible, roughly a third of the terminal. A build appears once in the tree, at its lowest dependency. Running builds, completed builds, planned builds, failed builds, downloads and uploads use distinct symbols and colors. The summary aggregates counts and timing across packages and hosts.
 
-The status line and download table show the resolved upstream source instead of the proxy address. An unresolved loopback download shows `nix-cache-discovery`. Standard local downloads continue to show `localhost`. Build timing history is cached in `$XDG_STATE_HOME/nix-output-monitor/build-reports.csv`.
+The status line and download table show the resolved upstream source instead of the proxy address; an unresolved loopback download uses the fallback label described under How source discovery works. Standard local downloads continue to show `localhost`. Build timing history is cached in `$XDG_STATE_HOME/nix-output-monitor/build-reports.csv`.
 
-The graph is meant for terminals with a font that includes the symbols used; the upstream README recommends a Nerd Font and the `foot` terminal. Build timers shorter than one second are hidden to reduce noise.
+The graph is meant for terminals with a font that includes the symbols used; the upstream README recommends a Nerd Font and the `foot` terminal. Build timers shorter than one second are hidden to reduce noise. Behavior outside the resolver path matches upstream `nix-output-monitor` 2.2.0.
 
 ## Limits
 
-- Source resolution only applies to loopback download hosts recognized by the fork. Downloads from any other host are displayed as Nix reports them.
-- The proxy must serve both discovery endpoints and return info containing `version=1` and `id=`. If it does not, `nom` displays the fallback label and the build continues.
-- Poll requests are direct, have a 1 second timeout, refresh every 1 second, and retry every 5 seconds after a failed info request. Discovery runs only while the `nom` process is active.
-- The display uses the hash to look up a source. A path missing from the sources response shows the fallback label.
 - In substitution-only builds, the Downloads table is grouped per host and shows counts; detailed store path names may not appear because there is no derivation tree. This is a display gap in upstream `nom`.
-- The `nom shell` prefetch still has an open field observation: an Ojuny session showed `nom build` resolving sources while `nom shell` stayed on the loopback proxy address. Treat `nom shell` source resolution as unverified.
+- Treat `nom shell` source resolution as unverified; see the field observation in Status.
 - Upstream limitations still apply: terminal rendering is brittle across terminals and widths, human-readable parsing can misreport numbers, started and completed downloads cannot always be distinguished in human-readable mode, remote build states may appear early, and the program assumes `/nix/store`.
-- `nom shell` and `nom develop` evaluate twice, which can noticeably increase build time.
-- The fork is based on `nix-output-monitor` 2.2.0. Upstream behavior outside the resolver path matches that version.
 
 ## Sources
 

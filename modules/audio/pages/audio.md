@@ -26,13 +26,7 @@ When enabled, the backend disables PulseAudio and configures PipeWire:
 
 The two templates implement JACK compatibility differently. The desktop template installs the `pw-jack` wrapper package when the switch is on; run JACK applications with `pw-jack` and do not enable a separate `jackd` service. The Console template sets `services.pipewire.jack.enable` to the switch value, providing the PipeWire JACK emulation layer. Neither path expects a separate JACK daemon.
 
-Changes to sample rate, quantum, or JACK support require saving and rebuilding:
-
-```sh
-sudo ojuny rebuild
-```
-
-Use `sudo ojuny rebuild boot` to make the new generation the default at the next boot instead.
+Changes to sample rate, quantum, or JACK support require saving and rebuilding; see the `Build and rebuild` page in the `cli` module for `sudo ojuny rebuild` and `sudo ojuny rebuild boot`.
 
 ## System sound theme and the Sounds page
 
@@ -49,37 +43,9 @@ The sound switches carry `applyCommand` entries such as `dms ipc call settings s
 
 ## Runtime volume and media controls
 
-`ojuny sound` wraps WirePlumber's `wpctl`:
+`ojuny sound` wraps WirePlumber's `wpctl`, and `ojuny media` wraps `playerctl`; the `Commands` page in the `cli` module lists both command sets. `ojuny sound current` prints the default sink and source volume, `list` prints `wpctl status` with device ids, `input` and `output` set the default source and sink by id, and `volume`, `micvolume`, `mute`, and `micmute` act on the default sink or source. `ojuny media status`, playback, and volume commands act on the active player.
 
-```sh
-ojuny sound current
-ojuny sound list
-ojuny sound input <id>
-ojuny sound output <id>
-ojuny sound volume <value>
-ojuny sound micvolume <value>
-ojuny sound mute [on|off|toggle]
-ojuny sound micmute [on|off|toggle]
-```
-
-`current` prints the default sink and source volume; `list` prints `wpctl status` with device ids; `input` and `output` set the default source and sink by id; `volume`, `micvolume`, `mute`, and `micmute` act on the default sink or source. A bare `ojuny sound` prints `current`.
-
-`ojuny media` wraps `playerctl`:
-
-```sh
-ojuny media status
-ojuny media play
-ojuny media pause
-ojuny media play-pause
-ojuny media next
-ojuny media previous
-ojuny media stop
-ojuny media volume <value>
-```
-
-`ojuny status` includes an audio summary, and `ojuny status --json` exposes `data.audio.volume` (the sink volume from 0 to 1) and `data.audio.muted` (boolean). Both are `null` when no sink is available.
-
-All of these commands change the running session only. A reload, logout, or rebuild can discard the state, and none of them edits Nix files. Use the settings window or the flake for persistent values.
+`ojuny status` includes an audio summary, and `ojuny status --json` exposes `data.audio.volume` (the sink volume from 0 to 1) and `data.audio.muted` (boolean). Both are `null` when no sink is available. These commands change the running session only; use the settings window or the flake for persistent values.
 
 ## Console audio
 
@@ -113,8 +79,7 @@ If the system sound theme is silent while bundled cues work, enable **Use system
 
 ## Limits
 
-- `ojuny sound` exposes default-device volume and mute only. Per-application volume, routing, and profiles require `wpctl` or `pavucontrol`.
-- Runtime volume, sink selection, and media state are not configuration; a reload or rebuild may discard them.
+- `ojuny sound` exposes default-device volume and mute only. Per-application volume, routing, and profiles require `wpctl` or `pavucontrol`. Runtime volume, sink selection, and media state are not configuration.
 - The PipeWire clock configuration is baked into the system generation. Changing sample rate, quantum, or JACK support needs a rebuild and, for running applications, a shell or session restart.
 - Lowering the quantum increases CPU use and xrun risk. Only the selected sample rate is listed in `default.clock.allowed-rates`, so clients negotiate around that single rate.
 - The Sounds page switch chooses between the shell's bundled cues and the freedesktop system theme; there is no arbitrary sound theme picker in this module.

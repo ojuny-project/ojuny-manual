@@ -193,6 +193,12 @@ Every factory registers its service in the base registry. Fields are `enable`,
 `expose`, `proxy.*`, `dns.*`, `dashboard.*` and `health.*`. The base registry
 in `ojuny-modular-server` has no backup field, and a module must not add one.
 
+Exposure modes are `proxy` (Caddy generates an internal vhost and the firewall
+does not open the service port), `direct` (the firewall opens the port on the
+primary interface), `vpn-only` (reserved for VPN reachability) and `local`
+(internal only, with no firewall opening). The default is `proxy` for web
+services when the proxy is enabled.
+
 ## Dependencies and required repositories
 
 A dependency is a local ID or `<repo>:<id>`. It must exist in the resolved
@@ -214,9 +220,8 @@ namespace `ojuny.<optionPath>.<instance>` and service registry entry.
 ## Provenance and path safety
 
 The provenance header records repository, input, module ID, revision and
-backend version. `server-modules check` reads it. A page whose input or
-repository is missing is orphaned and fails evaluation. A page behind the
-locked `backendVersion` is stale and requires `reinstall`.
+backend version. `server-modules check` reads it; orphaned and stale page
+handling is on `Server modules` in `modular-server`.
 
 The CLI rejects absolute page paths, `..` segments, symlinks, writes outside
 `modules/server/`, a file name that differs from the resolved service ID, and
@@ -250,21 +255,18 @@ The generated `CATALOGUE.md` lists the reference modules:
 Every entry currently requires repository `ojuny-server-modules`. The
 catalogue has version 1 and backend version 1 for each reference module.
 
-## CLI behavior and limits
+## Repository and CLI limits
 
-The `server-modules` CLI reads `/etc/ojuny/server-modules/inputs.json`,
-supports `list`, `show`, `render`, `install`, `ensure`, `reinstall`, `remove`,
-`check` and `new`, and supports `--json` for machine-readable output. It does
-not clone repositories, check the network, run as root or commit. Exit codes
-cover success, usage, validation, conflict, missing dependency or required
-repository, unsafe path, Git failure, not installed, stale page and missing or
-unreadable manifest.
+The CLI renders page templates and rejects the path cases on Provenance and
+path safety. Operator commands and workflow are on `Server modules` in
+`modular-server`. CLI exit codes are 0 success, 2 usage, 3 validation,
+4 conflict, 5 missing dependency or required repository, 6 unsafe path, 7 Git
+failure, 8 not installed, 9 stale page needing reinstall, and 10 manifest
+missing or unreadable.
 
 The repository does not implement backend copying, arbitrary URLs in pages,
-module code execution during preview, automatic page migration after a policy
-change, backup integration, a Docker settings page or container editor
-dependency, dynamic option paths from dotted strings, or quoted option
-attribute paths. There is no signature verification in the contract.
+dynamic option paths from dotted strings, or quoted option attribute paths.
+There is no signature verification in the contract.
 
 ## Sources
 

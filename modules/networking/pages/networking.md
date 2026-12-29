@@ -10,13 +10,7 @@ The Networking page in `nix-settings-gui`: NetworkManager, Wi-Fi power saving, D
 
 The desktop template page is `modules/07-system/02-networking.nix`, in the `07-System` category with order 20. It declares `system-networking`, which imports `system-deploy-rs` and the permanent `system-networking-backend` module. The Console template uses the same controls at `modules/05-system/04-networking.nix` in category `05-System`.
 
-Changes on the page are staged until Save. After saving, activate them with:
-
-```sh
-sudo ojuny rebuild
-```
-
-`sudo ojuny rebuild boot` sets the next boot default without switching immediately.
+Changes on the page are staged until Save and take effect after a rebuild; see the `Build and rebuild` page in the `cli` module for `sudo ojuny rebuild` and `sudo ojuny rebuild boot`.
 
 ## NetworkManager and Wi-Fi
 
@@ -62,54 +56,9 @@ With **Connect VPN at boot** on, the named profile, or the first managed profile
 
 ## Runtime commands
 
-`ojuny` wraps `nmcli` for network and VPN control. These commands change the running system only; they do not edit Nix files, and a reload or rebuild may discard the change.
+`ojuny` wraps `nmcli` for network, Wi-Fi, modem, Bluetooth, radio, and VPN control. The `Commands` page in the `cli` module lists the `network`, `wifi`, `vpn`, `modem`, `bluetooth`, `radio`, `service`, and `logs` commands; these change the running system only and do not edit Nix files.
 
-```sh
-ojuny network status
-ojuny network list
-ojuny network connect <name>
-ojuny network disconnect <device>
-ojuny network enable
-ojuny network disable
-```
-
-Wi-Fi commands:
-
-```sh
-ojuny wifi status
-ojuny wifi list
-ojuny wifi scan
-ojuny wifi connect <ssid> [password]
-ojuny wifi disconnect
-ojuny wifi enable
-ojuny wifi disable
-```
-
-VPN commands:
-
-```sh
-ojuny vpn status
-ojuny vpn list
-ojuny vpn up <name>
-ojuny vpn down <name>
-ojuny vpn import <file>
-ojuny vpn import --dir <path> <file>
-```
-
-`ojuny vpn import` requires a `.conf` source file, copies it with mode `0600` into the watch directory, and confirms before overwriting an existing file. Put `--dir` before the file when overriding the directory. The target directory comes from `--dir`, then `OJUNY_WIREGUARD_DIR`, then the flake's `ojuny.vpn.wireguard.directory` when configured, then `$XDG_CONFIG_HOME/ojuny/wireguard`. NetworkManager picks up the copied profile from the folder.
-
-Related commands:
-
-```sh
-ojuny modem status
-ojuny modem list
-ojuny bluetooth status
-ojuny radio list
-ojuny service status NetworkManager
-ojuny logs NetworkManager --since "10 min ago"
-```
-
-`ojuny service` and `ojuny logs` target the user manager unless run as root; pass `--system` for system-scope read checks, and prefix `sudo` for mutating system services. `ojuny status --json` includes `network.state` and `network.wifi` from NetworkManager.
+`ojuny vpn import` requires a `.conf` source file, copies it with mode `0600` into the watch directory, and confirms before overwriting an existing file. Put `--dir` before the file when overriding the directory. The target directory comes from `--dir`, then `OJUNY_WIREGUARD_DIR`, then the flake's `ojuny.vpn.wireguard.directory` when configured, then `$XDG_CONFIG_HOME/ojuny/wireguard`. NetworkManager picks up the copied profile from the folder. `ojuny status --json` includes `network.state` and `network.wifi` from NetworkManager.
 
 Persistent values belong on the Networking page or in the flake, then a rebuild. `ojuny settings networking` opens the GUI with a page pattern, and `ojuny raw-settings networking` opens the matching module in an editor.
 
@@ -129,8 +78,7 @@ Notable default server ports include 22 SSH, 53 DNS, 80/443 Caddy, 5000 `nix-ser
 
 ## Limits
 
-- Runtime `ojuny network`, `wifi`, and `vpn` commands act on the running NetworkManager state and may be discarded by a reload or rebuild. They are not configuration.
-- `ojuny` does not edit Nix files and does not escalate privileges; system mutations need `sudo`, and missing backend tools exit 3.
+- Runtime `ojuny network`, `wifi`, and `vpn` commands are not configuration and may be discarded by a reload or rebuild; the `ojuny CLI` page in the `cli` module covers privilege and missing-tool behavior.
 - WireGuard import depends on NetworkManager and the watched folder. The importer manages VPN and WireGuard connections' autoconnect setting when **Connect VPN at boot** is enabled, so manually configured VPN profiles can also be affected.
 - The attended and unattended installers do not configure Wi-Fi; use a wired connection for an online install, then join wireless networks from the control center or with `ojuny wifi`.
 - Firewall port controls are plain lists; opening a port on an untrusted network needs care, and a trusted interface bypasses filtering.

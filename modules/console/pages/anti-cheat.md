@@ -4,7 +4,7 @@
 
 ## What this covers
 
-How the console template prepares for Easy Anti-Cheat (EAC) and BattlEye, the Steam-side steps required for each game, the experimental EACv2 CachyOS-signed kernel boot mode, its firmware and Secure Boot requirements, setup, diagnostics and limits. It does not install anti-cheat runtimes or change game developer support.
+How the console template prepares for Easy Anti-Cheat (EAC) and BattlEye, the Steam-side steps required for each game, the experimental EACv2 CachyOS-signed kernel boot mode, its firmware requirements, setup, diagnostics and limits. It does not install anti-cheat runtimes or change game developer support.
 
 ## What the page does and does not do
 
@@ -46,25 +46,19 @@ When enabled, the module:
 
 ### Requirements
 
-- UEFI x86_64 with Secure Boot, TPM 2.0 and IOMMU enabled in firmware. AMD IOMMU is AMD-Vi; Intel is VT-d.
-- Secure Boot must trust the CachyOS EAC CA. In Setup Mode, enroll the staged CA alongside existing keys.
+- UEFI x86_64 with Secure Boot, TPM 2.0 and IOMMU enabled in firmware. AMD IOMMU is AMD-Vi; Intel is VT-d. General firmware and Secure Boot enrollment steps belong to Secure Boot in secure-boot.
 - systemd-boot. The CachyOS signed systemd-boot is used while EACv2 is on; Lanzaboote is disabled. GRUB and rEFInd are not supported for the EAC entry.
+- Secure Boot must trust the CachyOS EAC CA. In Setup Mode, enroll the staged CA alongside existing keys.
 - Measured boot into TPM 2.0 by the signed systemd-boot.
 - Kernel lockdown in integrity mode, signed modules only, kexec disabled and BPF LSM active. The CachyOS EAC module sets `lockdown=integrity`, `lsm=landlock,lockdown,yama,integrity,bpf`, `iommu.passthrough=0`, `intel_iommu=on`, `module.sig_enforce=1`, `sysctl.kernel.kexec_load_disabled=1` and `kernel.kexec_load_disabled=1`.
-- NVIDIA: Turing or newer uses the open module (`hardware.nvidia.open = true` on the Graphics page); Maxwell, Pascal and Volta use the proprietary module (`false`). Leave `hardware.nvidia.package` unset; the EAC kernel package selects the matching signed userspace and module. AMD and Intel use their normal drivers.
+- NVIDIA: Turing or newer uses the open module (`hardware.nvidia.open = true` on the Graphics page); Maxwell, Pascal and Volta use the proprietary module (`false`). Leave `hardware.nvidia.package` unset; the EAC kernel package selects the matching signed userspace and module. AMD and Intel use their normal drivers. NVIDIA branch details belong to Graphics in graphics.
 - No unsigned DKMS or arbitrary out-of-tree modules in the EAC boot. Only the signed CachyOS NVIDIA, Realtek r8125 and ZFS modules are supported.
 
 ### Setup
 
-1. Back up boot files and keep a recovery method. Keep the LUKS passphrase or BitLocker recovery key available.
+1. Back up boot files and keep a recovery method. Keep the LUKS passphrase or BitLocker recovery key available. Secure Boot enrollment risks are covered in Secure Boot in secure-boot.
 2. Enable Secure Boot, TPM 2.0 and IOMMU in firmware. Reboot into firmware with `systemctl reboot --firmware-setup`.
-3. Enable **EACv2 boot mode** on the Anti-cheat page and rebuild:
-
-```sh
-sudo ojuny rebuild
-```
-
-Use `sudo ojuny rebuild boot` instead when the running session should stay untouched until the next boot. Reboot to use the new specialisation.
+3. Enable **EACv2 boot mode** on the Anti-cheat page and rebuild with `sudo ojuny rebuild`; use `sudo ojuny rebuild boot` to keep the running session untouched until the next boot. Build and rebuild in cli covers the rebuild modes. Reboot to use the new specialisation.
 4. The CA is staged at `/var/lib/sbctl/keys/custom/cachyos-eac-ca.der`. In Setup Mode, enroll it together with your own keys:
 
 ```sh
