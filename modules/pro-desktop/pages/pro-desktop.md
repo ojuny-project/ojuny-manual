@@ -1,6 +1,6 @@
 # Pro desktop
 
-> Status: draft scope only. `ojuny-pro-desktop` currently contains a README, scope notes in `DRAFT.md` and a LICENSE. No flake, module, option, preset or test is implemented.
+> Status: draft scope only. No flake, module, option, preset or test is implemented.
 
 ## What this covers
 
@@ -12,7 +12,7 @@ The planned GNOME desktop layer for Ojuny Pro: repository state, planned outputs
 
 ## Planned desktop layer
 
-The draft design is the Pro equivalent of `ojuny-desktop`: a standalone flake that turns structured options into a configured GNOME session and exports a NixOS module and a Home Manager module. It is consumed by `ojuny-pro-template` and does not contain a host, a user, a disk layout or an installer. Planned flake outputs are `packages.ojuny-pro-desktop`, the wrapped session package; `nixosModules.default`; `homeManagerModules.default`; `apps.run` for a nested or disposable session; and checks that evaluate both modules.
+The draft design is the Pro equivalent of `ojuny-desktop`: a standalone flake that turns structured options into a configured GNOME session and exports a NixOS module and a Home Manager module. It is consumed by `ojuny-pro-template` and does not contain a host, a user, a disk layout, hardware or an installer. Planned flake outputs are `packages.ojuny-pro-desktop`, the wrapped session package; `nixosModules.default`; `homeManagerModules.default`; `apps.run` for a nested or disposable session; and checks that evaluate both modules.
 
 The planned module tree separates NixOS session wiring (`modules/nixos.nix`), Home Manager session and dconf defaults (`modules/home-manager.nix`), layout preset definitions (`modules/presets.nix`), a reviewed extension set (`modules/extensions.nix`) and branding (`modules/branding.nix`), with `docs/` for options, presets and design and `tests/` for evaluation and headless checks.
 
@@ -30,11 +30,11 @@ The NixOS module is the primary path for a Pro workstation. The Home Manager ses
 
 ## Planned tests
 
-The desktop draft lists these intended checks: both modules evaluate; each preset produces a valid set of dconf values; a headless GNOME session starts with the generated configuration; the extension allowlist contains no unpinned source; and a rebuild changes the session without requiring a new account. None of these tests exists yet, and no build or session has been recorded.
+The desktop draft lists these intended checks: both modules evaluate; each preset produces a valid set of dconf values; a headless GNOME session starts with the generated configuration; the extension allowlist contains no unpinned source; and a rebuild changes the session without requiring a new account.
 
 ## Limits and non-goals
 
-The Pro desktop draft excludes host configuration, hardware and users from the desktop layer, a professional application catalog (that belongs to the template), and a theme marketplace or arbitrary extension installation. Product-wide limits and non-goals are on the Pro template page in the pro module.
+The desktop layer draft excludes a professional application catalog (that belongs to the template) and a theme marketplace or arbitrary extension installation. Product-wide limits and non-goals are on the Pro template page in the pro module.
 
 Because `ojuny-pro-desktop` contains only scope documents, there is no configuration surface to operate. Guard against treating the draft options or presets as available until implementation lands.
 

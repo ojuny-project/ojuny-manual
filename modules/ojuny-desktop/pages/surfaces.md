@@ -28,7 +28,7 @@ The template also provides an independent dot and floating-island surface on the
 
 The dock is disabled by default. Its default definition is a bottom dock in compact mode, with a launcher icon enabled, grouping by app, an item indicator, magnification off, transparency 1.0 and the trash item off. The template Dock page controls enablement, position, auto-hide and smart auto-hide, grouping, icon size, magnification, launcher options, trash and widgets. Runtime visibility switches use `dms ipc call dock ...`; other changes need a rebuild.
 
-The launcher default style is `island`; the template offers `full`, `spotlight` and `island`. The full style is the large app drawer, spotlight is a small centred search bar, and island opens from the island bar. Built-in plugin triggers default to `cb` for clipboard search, `pw` for the power menu, `qrg` for QR generation and `?` for settings search. The template enables emoji, command runner, web search, virtual keyboard and other launcher-related plugins on its Plugins page and exposes trigger fields, visibility, app drawer layout, search history and appearance on the Launcher page. `SUPER+Space` opens the launcher by default.
+The launcher default style is `island`; the template offers `full`, `spotlight` and `island`. The full style is the large app drawer, spotlight is a small centred search bar, and island opens from the island bar. Built-in plugin triggers default to `cb` for clipboard search, `pw` for the power menu, `qrg` for QR generation and `?` for settings search. The template exposes trigger fields, visibility, app drawer layout, search history and appearance on the Launcher page. `SUPER+Space` opens the launcher by default.
 
 ## Dashboard and control center
 

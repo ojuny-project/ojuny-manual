@@ -28,7 +28,7 @@ The template enables Dux Edit by default and sets it as the default graphical te
 
 ## Dux Calendar
 
-Dux Calendar provides the calendar and tasks daemon (`dcal`). The template's Startup commands start `dcal run -d --hidden` once at login; startup commands are described under [The session](session.md). The Calendar page enables Dux Calendar and exposes time format, first day of the week, tasks, reminders, default reminder lead time, snooze, notification sounds, week numbers, default event duration, persistent reminders, all-day reminders and their time, and close behaviour.
+Dux Calendar provides the calendar and tasks daemon (`dcal`), started by the template Startup page described under [The session](session.md). The Calendar page enables Dux Calendar and exposes time format, first day of the week, tasks, reminders, default reminder lead time, snooze, notification sounds, week numbers, default event duration, persistent reminders, all-day reminders and their time, and close behaviour.
 
 At activation, the template merges the page keys into `~/.config/dankcal/ui-settings.json` and leaves every other key and account untouched. Dux Calendar owns its initial view, so the page has no view control. It has no dashboard view yet, so a dashboard tab remains open work.
 
@@ -48,7 +48,7 @@ Apply and verify changes with the steps under [Configuration](configuration.md);
 
 Clipboard startup entries are under [The session](session.md), and clipboard defaults and the clipboard-doctor procedure are described under Clipboard in [Surfaces](surfaces.md).
 
-Check that screenshot editing is enabled on the Screenshots page and that OCR is enabled with the needed Tesseract language packs. The capture binds are in [Keybinds](keybinds.md); commands such as `dms screenshot`, `ojuny-screenshot-menu`, `ojuny-capture-text`, `ojuny-capture-qr` and `dms screenshot scroll` need the template helper packages on the session `PATH` and the shell running.
+Check that screenshot editing is enabled on the Screenshots page and that OCR is enabled with the needed Tesseract language packs. The capture binds are in [Keybinds](keybinds.md); capture helpers such as `dms screenshot`, `ojuny-screenshot-menu`, `ojuny-capture-text`, `ojuny-capture-qr` and `dms screenshot scroll` require the packages listed under [Surfaces](surfaces.md) and a running shell.
 
 ### Pointers for other surfaces
 

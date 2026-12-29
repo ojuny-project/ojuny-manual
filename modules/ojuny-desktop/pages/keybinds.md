@@ -24,7 +24,7 @@ Binds live under `desktop.ojuny.mango.binds.<mode>.<name>` and the parallel `mou
 
 `group` is the top-level category in the keybind cheatsheet (default `Other`) and `subcat` sorts within it. `modifier`, `keys` and `args` are lists or strings as accepted by the Mango schema. A bind in the `common` mode is always active, including while another mode is set.
 
-The cheatsheet JSON is generated at build time from the same bind groups and installed in the Dux config tree as `cheatsheets/binds.json`; link placement is described under [Configuration](configuration.md). Editing a bind therefore means editing the module and rebuilding; there is no separate cheatsheet to keep in sync. `ojuny keybinds count` reports the full bind total and the cheatsheet is a grouped view of it. The template Keybinds page provides keybind editors, and template pages such as Screenshots and Accessibility add their binds to `desktop.ojuny.mango.binds.common`.
+The cheatsheet JSON is generated at build time from the same bind groups; it is installed in the Dux config tree, with link placement described under [Configuration](configuration.md). Editing a bind therefore means editing the module and rebuilding; there is no separate cheatsheet to keep in sync. `ojuny keybinds count` reports the full bind total and the cheatsheet is a grouped view of it. The template Keybinds page provides keybind editors, and template pages such as Screenshots and Accessibility add their binds to `desktop.ojuny.mango.binds.common`.
 
 ## Keybinds worth knowing
 

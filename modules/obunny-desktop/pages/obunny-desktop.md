@@ -1,6 +1,6 @@
 # Obunny desktop
 
-> Status: draft repository only. `obunny-desktop` contains a short README, a LICENSE and ignore metadata. No flake, module, option, package or test is implemented.
+> Status: draft repository only. No flake, module, option, package or test is implemented.
 
 ## What this covers
 
@@ -8,7 +8,7 @@ What the Obunny desktop layer repository currently contains. The Obunny template
 
 ## Current repository state
 
-`obunny-desktop` contains only a short README, a LICENSE and ignore metadata. No source tree, flake definition, module, option schema, documentation set or test suite is present. Its README text and file inventory are listed on the Obunny template page in the obunny module.
+`obunny-desktop` contains only a short README, a LICENSE and ignore metadata. No source tree, flake definition, module, option schema, documentation set or test suite is present.
 
 ## Stated scope and limits
 
