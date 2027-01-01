@@ -93,7 +93,7 @@ The git origin page applies to the bundled template. Leave the URL empty to keep
 
 ### Partition page
 
-The partition page offers erase disk, replace a partition, and install alongside existing systems. Whole-disk erase destroys the selected disk. Alongside mode can shrink XFS, EXT4, BTRFS, f2fs and vfat partitions automatically. The installer cannot resize NTFS; the partition page shows its warning before the disk layout is chosen. Windows shrinking, BitLocker, Windows-first order and ESP rationale are on the `Multiboot` page in the `multiboot` module.
+The partition page offers erase disk, replace a partition, and install alongside existing systems. Whole-disk erase destroys the selected disk. Alongside mode can shrink EXT4, BTRFS, f2fs and vfat partitions automatically. The installer cannot resize NTFS; the partition page shows its warning before the disk layout is chosen. Windows shrinking, BitLocker, Windows-first order and ESP rationale are on the `Multiboot` page in the `multiboot` module.
 
 The installer creates a 4 GiB Ojuny ESP in the replaced partition, leaves the Windows ESP unassigned, and rejects using the Windows ESP as the Ojuny boot partition. systemd-boot, rEFInd, the kernels, the initrds and the recovery UKI live on the Ojuny ESP.
 

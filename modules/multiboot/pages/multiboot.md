@@ -98,7 +98,7 @@ Under Secure Boot the helper can start Windows because Windows Boot Manager is M
 
 Windows NTFS is never resized by ojuny. Shrink the Windows partition in Windows Disk Management before starting the installer, and export the BitLocker recovery key first when BitLocker is enabled. A forced Linux-side NTFS shrink can leave Windows unbootable.
 
-The attended installer can shrink XFS, EXT4, BTRFS, f2fs and vfat partitions and install into the freed space. It does not resize NTFS. The whole-disk and unattended paths wipe the disk and are not dual-boot paths.
+The attended installer can shrink EXT4, BTRFS, f2fs and vfat partitions and install into the freed space. It does not resize NTFS. The whole-disk and unattended paths wipe the disk and are not dual-boot paths.
 
 Install Windows first. Windows recreates the ESP when it installs and removes a Linux bootloader installed before it. Windows keeps its 200 MiB ESP, 16 MiB MSR, Windows partition and 750 MiB recovery partition. Do not resize the 200 MiB Windows ESP. The installer creates the 4 GiB ojuny ESP in the replaced partition, whether that is free space or an existing partition, leaves the Windows ESP unassigned, and rejects using the Windows ESP as the ojuny boot partition. systemd-boot, rEFInd, the kernels, the initrds and the recovery UKI live on the ojuny ESP. Kernel and initrd files are deduplicated and unused files are removed when old entries are pruned.
 
